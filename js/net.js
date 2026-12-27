@@ -7,11 +7,12 @@ import {V,clamp,damp,angDiff} from './core.js';
 import {NODE} from './flora.js';
 import {ITEMS,SETS,SLOTS,model,mount,stow,shift,cleanBox,stack} from './items.js';
 import {KINDS,FACTS,kindOf} from './foes.js';
+import {FOLK} from './leben.js';
 import {PIECES,LIFE} from './build.js';
 import {ORIGINS} from './game.js';
 import {buildHumanoid,setGear,DEFAULT_LOOK,HAIRS,BEARDS,PAINTS,OUTFITS} from './humanoid.js';
 
-const VER=5,PRE='fahlgrund-koop-',ABC='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',MAX=4,HZ=15;
+const VER=6,PRE='fahlgrund-koop-',ABC='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',MAX=4,HZ=15;
 const ACTS=['swing','swing2','swing3','punch','chop','mine','gather','eat','build'],HOLD=['hammer',...Object.keys(ITEMS).filter(k=>ITEMS[k].hold)];
 const wx=x=>num(x,-640,4400);
 const cleanGear=q=>{const o={};if(q&&typeof q==='object')for(const k of SLOTS)if(Object.hasOwn(SETS,q[k]))o[k]=q[k];return o};
@@ -122,7 +123,7 @@ export class Net{
   /** Mitspieler: Welt ist aufgebaut, ab jetzt Ereignisse anwenden. */
   start(){this.live=true;this.cut=null;const q=this.q;this.q=[];for(const m of q)this.recv(m,0);this.emit('change')}
   enterGuest(m,id,k){const g=this.g,w={...g.saveWorld(),ps:[[0,g.look],...this.mates.map(a=>[a.id,a.look])]},s=JSON.stringify(w);for(let i=0;i<s.length;i+=3000)this.to(id,{k:'w',d:s.slice(i,i+3000),e:i+3000>=s.length?1:0});k.in=true;this.add(id,m.look);this.all({k:'pj',id,look:this.av.get(id).look},id)}
-  cleanWorld(w){const o={nn:num(w.nn,0,1e6)|0,day:num(w.day,1,1e6,1)|0,hour:num(w.hour,0,23.99,8),gone:[],frames:[],pieces:[],opened:[],ash:w.ash?1:0,ps:[]};for(const x of w.gone||[])if(Array.isArray(x))o.gone.push([num(x[0])|0,num(x[1],0,1e5,900)]);for(const F of w.frames||[])o.frames.push(okFrame(F)?{x:F.x,y:F.y,z:F.z,ry:F.ry}:{x:0,y:-99,z:0,ry:0});for(const p of(w.pieces||[]).slice(0,6000))if(okPiece(p)&&Number.isInteger(p.id))o.pieces.push(p);for(const c of w.opened||[])o.opened.push(String(c));for(const x of(w.ps||[]).slice(0,MAX))if(Array.isArray(x)&&Number.isInteger(x[0]))o.ps.push(x);return o}
+  cleanWorld(w){const o={nn:num(w.nn,0,1e6)|0,day:num(w.day,1,1e6,1)|0,hour:num(w.hour,0,23.99,8),gone:[],frames:[],pieces:[],opened:[],ash:w.ash?1:0,folk:this.cleanFolk(w.folk),ps:[]};for(const x of w.gone||[])if(Array.isArray(x))o.gone.push([num(x[0])|0,num(x[1],0,1e5,900)]);for(const F of w.frames||[])o.frames.push(okFrame(F)?{x:F.x,y:F.y,z:F.z,ry:F.ry}:{x:0,y:-99,z:0,ry:0});for(const p of(w.pieces||[]).slice(0,6000))if(okPiece(p)&&Number.isInteger(p.id))o.pieces.push(p);for(const c of w.opened||[])o.opened.push(String(c));for(const x of(w.ps||[]).slice(0,MAX))if(Array.isArray(x)&&Number.isInteger(x[0]))o.ps.push(x);return o}
   // Welt: Pflanzen und Steine
   nodeHit(n){this.tell({k:'nh',i:n.id})}
   nodeGone(n,t,dir){this.tell({k:'ng',i:n.id,t,d:dir==null?null:r2(dir)})}
@@ -134,7 +135,7 @@ export class Net{
   // Tiere
   h_hb(m,id){const g=this.g,b=g.beasts.find(b=>b.id===m.i),a=this.av.get(id);if(!b||b.dead||!a)return;const d=num(m.d,0,420),s=m.s?1:0,x=a.pos.x,z=a.pos.z;g.embody(b);g.hurtFx(b,a.pos,s);this.all({k:'hf',i:b.id,s,x:r2(x),z:r2(z)},id);g.wound(b,d,a.pos,s)}
   g_hf(m){const b=this.g.beasts.find(b=>b.id===m.i);if(b?.g)this.g.hurtFx(b,{x:num(m.x),z:num(m.z)},m.s?1:0)}
-  g_kl(m){if(KINDS.includes(m.t))this.g.killed(m.t,{x:num(m.x)})}
+  g_kl(m){if(KINDS.includes(m.t))this.g.killed(m.t,{x:num(m.x),z:num(m.z,-1e5,1e5)})}
   g_bi(m){this.g.damage(num(m.d,0,120),{x:num(m.x),z:num(m.z)},num(m.i,1,1e9,1))}
   // Parade: der Angreifer taumelt
   h_py(m){const b=this.g.beasts.find(b=>b.id===m.i);if(b&&!b.dead){this.g.stagger(b,b.K.boss?.9:1.7);this.all({k:'st',i:b.id})}}
@@ -170,8 +171,17 @@ export class Net{
   g_xb(m){const s=this.g.build.list.find(s=>s.id===m.i&&s.t==='chest');if(s){s.box=cleanBox(m.b);this.g.emit('inv')}}
   g_xr(m){if(!Object.hasOwn(ITEMS,m.id))return;stow(this.g.inv,m.id,num(m.n,1,60,1)|0);this.g.emit('inv');this.g.emit('msg','Die Truhe ist voll.')}
   g_xg(m){if(!Object.hasOwn(ITEMS,m.id))return;const r=stow(this.g.inv,m.id,num(m.n,1,60,1)|0,num(m.at,-1,99,-1)|0);if(r)this.to(0,{k:'xi',i:m.i,id:m.id,n:r,at:-1});this.g.emit('inv')}
+  // Gerettete und Felder
+  cleanFolk(f){const o={};for(const k in FOLK)if(f&&Object.hasOwn(f,k)&&Number.isInteger(f[k])&&f[k])o[k]=f[k];return o}
+  g_fk(m){this.g.folk=this.cleanFolk(m.f);this.g.emit('inv');this.g.emit('quest')}
+  g_fr(m){if(Object.hasOwn(FOLK,m.n))this.g.folkSay(m.n)}
+  h_fr(m,id){const n=this.g.npcs.find(n=>n.k===m.n),a=this.av.get(id);if(n?.p&&a&&a.pos.distanceTo(n.p)<6)this.g.freed(m.n)}
+  field(i){return this.g.build.list.find(s=>s.id===i&&s.t0!==undefined)}
+  g_ft(m){const s=this.field(m.i);if(s){s.t0=num(m.t,0,1e8);this.g.fieldT=0}}
+  h_fh(m,id){const s=this.field(m.i),a=this.av.get(id);if(s&&a&&Math.hypot(s.x-a.pos.x,s.z-a.pos.z)<6&&this.g.ripe(s)>=1){this.g.reap(s);this.to(id,{k:'fy',t:s.t})}}
+  g_fy(m){this.g.cropGive(m.t)}
   // Überfälle und beschädigte Bauten
-  g_rd(m){if([1,2,3].includes(m.s))this.g.raidMsg(m.s)}
+  g_rd(m){if([1,2,3].includes(m.s))this.g.raidMsg(m.s,num(m.x),num(m.z))}
   g_ph(m){const s=this.g.build.list.find(s=>s.id===m.i);if(s&&LIFE[s.t]){s.hp=num(m.h,1,LIFE[s.t],LIFE[s.t]);this.g.pieceHurt(s,!m.m)}}
   h_fx(m,id){const s=this.g.build.list.find(s=>s.id===m.i),a=this.av.get(id);if(s&&a&&LIFE[s.t]&&Math.hypot(s.x-a.pos.x,s.z-a.pos.z)<6)this.g.mended(s)}
   // Truhen, Esche, Schlaf

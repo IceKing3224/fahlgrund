@@ -26,3 +26,5 @@ Modelle, Texturen, Musik (`snd/*.mp3`) und Geräusche (`snd/fx.flac`) sind selbs
 Lizenzen der Bibliotheken und Schriften: `vendor/LIZENZEN.txt`.
 
 Lokal starten: `python3 -m http.server` in diesem Ordner, dann http://localhost:8000 öffnen.
+
+Wer kämpft, sammelt und Orte entdeckt, steigt auf und verteilt Punkte auf Fertigkeiten in Kampf, Jagd und Überleben (Taste K). Vier Überlebende warten auf Rettung; mit einem eigenen Lager unter einem Dach ziehen sie ein und bringen neue Rezepte mit. Felder tragen Flachs und Beeren, Rucksäcke vergrößern den Beutel auf bis zu 48 Plätze.

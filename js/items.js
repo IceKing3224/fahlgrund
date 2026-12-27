@@ -19,6 +19,9 @@ export const ITEMS={
  // Glutöde
  emberwood:{n:'Glutholz',d:'In den Adern glimmt noch Feuer.',t:5},glut:{n:'Gluterz',d:'Bleibt heiß, auch nach Jahren.',t:5},obsidian:{n:'Obsidian',d:'Schwarzes Glas mit rasiermesserscharfen Kanten.',t:5},skin5:{n:'Salamanderhaut',d:'Feuerfest und geschmeidig.',t:5},ashlily:{n:'Aschenlilie',d:'Blüht nur, wo alles andere verbrannt ist.',t:5},
  essenz:{n:'Fahlasche',d:'Grauer Staub, der gegen den Wind treibt. Nährt die Glut in der Kapelle.'},
+ // Von den Geretteten
+ fahltrunk:{n:'Fahltrunk',d:'Schmeckt nach Moder. Füllt deinen Atem im Fahl weit über das Übliche hinaus.',eat:{food:2,fahl:140}},kraft:{n:'Krafttrunk',d:'Vier Minuten lang treffen deine Hiebe und Pfeile ein Fünftel härter.',eat:{food:3,pow:240}},jerky:{n:'Trockenfleisch',d:'Hält ewig. Sättigt und gibt etwas Ausdauer.',eat:{food:28,hp:8,stam:90}},wetz:{n:'Wetzstein',d:'Zehn Minuten lang richten deine Waffen mehr Schaden an.',eat:{edge:600}},
+ pack1:{n:'Fellrucksack',d:'Acht Plätze mehr im Beutel.',pack:1},pack2:{n:'Schuppenrucksack',d:'Noch einmal acht Plätze mehr.',pack:2,t:3},pack3:{n:'Winterrucksack',d:'Der größte Rucksack: 48 Plätze.',pack:3,t:4},
  // Trophäen
  t_gruft:{n:'Siegel des Gruftfürsten',d:'Eisenschwarzes Siegel. Teil schwerer Eisenrüstung und der ersten Schmiede würdig.',tr:1},t_moor:{n:'Herz der Moormutter',d:'Es schlägt noch, sehr langsam.',tr:1},t_frost:{n:'Splitter der Firnkrone',d:'Ein Reif aus Eis, der nie taut.',tr:1},t_glut:{n:'Herz der Schmiede',d:'Ein Feuer, das niemandem mehr gehört.',tr:1},
  // Tränke
@@ -49,6 +52,8 @@ export const BOX=24;
 /** Truheninhalt aus Spielstand oder Netz: nur bekannte Gegenstände in erlaubter Menge. */
 export const cleanBox=b=>Array.from({length:BOX},(_,i)=>{const s=Array.isArray(b)?b[i]:null;return s&&typeof s==='object'&&Object.hasOwn(ITEMS,s.id)&&Number.isInteger(s.n)&&s.n>0?{id:s.id,n:Math.min(s.n,stack(s.id))}:null});
 export const RECIPES=[
+ {id:'pack1',c:'v',in:{hide:6,fiber:8},at:'bench'},{id:'pack2',c:'v',in:{scale:6,reed:8,bronze:2},at:'forge'},{id:'pack3',c:'v',in:{pelt:6,reed:8,crystal:2},at:'enna'},
+ {id:'fahltrunk',c:'v',in:{shroom:3,resin:1},at:'ilse'},{id:'kraft',c:'v',in:{berry:4,bone:1,resin:1},at:'ilse'},{id:'bandage',c:'v',n:4,in:{reed:4},at:'enna'},{id:'arrow',c:'w',n:24,in:{wood:2,bone:1},at:'jorun'},{id:'jerky',c:'v',n:3,in:{meat:2},at:'jorun'},{id:'wetz',c:'v',n:2,in:{stone:4,resin:1},at:'bero'},{id:'glut',c:'v',n:3,in:{iron:6,obsidian:1},at:'bero'},
  {id:'axe',c:'w',in:{wood:3,stone:2,fiber:2}},{id:'pick',c:'w',in:{wood:3,stone:3,fiber:2}},{id:'torch',c:'w',in:{wood:2,fiber:2}},{id:'bow',c:'w',in:{wood:4,fiber:4}},{id:'arrow',c:'w',n:8,in:{wood:2,stone:1,fiber:1}},{id:'bandage',c:'v',in:{fiber:4}},
  {id:'cooked',c:'v',in:{meat:1},at:'fire'},{id:'stew',c:'v',in:{meat:1,shroom:1,berry:2},at:'fire'},{id:'heal',c:'v',in:{lotus:1,berry:3,resin:1},at:'fire'},{id:'warm',c:'v',in:{resin:1,berry:2,shroom:1},at:'fire'},{id:'cool',c:'v',in:{frostfl:2,lotus:1},at:'fire'},{id:'feast',c:'v',in:{meat:3,ashlily:1,berry:3},at:'fire'},
  {id:'blade',c:'w',in:{iron:5,wood:2,hide:1},at:'bench'},{id:'arrow',c:'w',n:12,in:{wood:2,bone:1,fiber:1},at:'bench'},
@@ -84,6 +89,10 @@ export function model(id){const m=mats(),g=G();const tm=/^(axe|pick|blade|bow)([
  case'reed':for(let i=0;i<9;i++){const x=(i-4)*.035;add(g,tube([V(x*.5,-.3,0),V(x*1.3,.28,i%2*.04)],.009,5),gl(0x5a6a2c,0,0,{flatShading:false}));if(i%2)add(g,new THREE.CapsuleGeometry(.022,.10,3,8),m.lea,x*1.22,.22,i%2*.04)}break;
  case'lotus':flowerM(g,0xb060c8,0xf0d040);break;case'frostfl':flowerM(g,0x90c8f0,0xe0ffff);break;case'ashlily':flowerM(g,0xe04818,0xffc040);break;
  case'essenz':for(let i=0;i<9;i++){const a=i*2.4,d=.05*Math.sqrt(i);add(g,new THREE.IcosahedronGeometry(.075-i*.004,0),gl(0x4a5854,0x3fa090,.25+i%3*.3),Math.cos(a)*d*1.5,-.06+(8-i)*.012,Math.sin(a)*d*1.5,i,i*2,0,[1,.7,1])}break;
+ case'fahltrunk':case'kraft':{const c=id==='kraft'?[0xc87018,0x903808]:[0x4ac8b4,0x189080];add(g,new THREE.CylinderGeometry(.10,.13,.24,14),gl(...c,.7,{flatShading:false}),0,-.05,0);add(g,new THREE.CylinderGeometry(.045,.09,.09,14),gl(...c,.7,{flatShading:false}),0,.115,0);add(g,new THREE.CylinderGeometry(.05,.045,.07,12),m.wood,0,.19,0);break}
+ case'jerky':for(let i=0;i<4;i++)add(g,roundBox(.085,.34,.03,.014),m.cook,(i-1.5)*.1,(i%2)*.03,i*.012,0,0,(i-1.5)*.12);add(g,tube([V(-.24,.13,.05),V(0,.16,.06),V(.24,.13,.05)],.013,6),m.cord);break;
+ case'wetz':add(g,roundBox(.36,.09,.13,.02),m.stone,0,0,0,.3,.5,.12);add(g,roundBox(.12,.10,.14,.02),m.lea,-.09,-.012,.05,.3,.5,.12);break;
+ case'pack1':case'pack2':case'pack3':{const c=id==='pack1'?m.lea:tint('fur',id==='pack2'?'#4c6a3c':'#e4ecf2');add(g,roundBox(.34,.38,.2,.07,3),c);add(g,roundBox(.36,.15,.22,.06,3),m.lea,0,.14,.01);add(g,roundBox(.2,.14,.08,.03,3),c,0,-.09,.12);for(const x of[-1,1])add(g,roundBox(.03,.24,.03,.008),m.cord,x*.09,.04,.125);add(g,new THREE.CylinderGeometry(.06,.06,.42,14),m.linen,0,.255,0,0,0,Math.PI/2);break}
  case't_gruft':add(g,new THREE.CylinderGeometry(.17,.17,.05,8),tint('metal','#50545c'),0,0,0,Math.PI/2);add(g,new THREE.TorusGeometry(.12,.016,6,24),m.iron,0,0,.03);add(g,new THREE.OctahedronGeometry(.06),gl(0x1c6a60,0x40d8c4,1.6),0,0,.03,0,0,0,[1,1.4,.6]);break;
  case't_moor':add(g,new THREE.SphereGeometry(.15,20,14),gl(0x3a4a1c,0x3a5a10,.7,{flatShading:false}),0,0,0,0,0,.4,[1,1.2,.85]);for(let i=0;i<5;i++)add(g,tube([V(0,.12,0),V(Math.cos(i*1.3)*.12,.22,Math.sin(i*1.3)*.1),V(Math.cos(i*1.3)*.2,.2+i*.03,Math.sin(i*1.3)*.14)],t=>.025*(1-t*.8),6),m.meat);break;
  case't_frost':add(g,new THREE.TorusGeometry(.15,.022,6,24),metal(4),0,-.1,0,Math.PI/2);for(let i=0;i<7;i++)add(g,new THREE.ConeGeometry(.028,.18+.08*(i%2),5),edge(4),Math.cos(i*.9)*.15,.02+.04*(i%2),Math.sin(i*.9)*.15);break;

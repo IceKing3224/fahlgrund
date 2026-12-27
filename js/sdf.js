@@ -19,6 +19,8 @@ function dist(p,x,y,z){
 export function field(prims,x,y,z,disp){let d=1e3;for(const p of prims){const q=dist(p,x,y,z),k=p.k;if(p.sub){const h=Math.max(k-Math.abs(d+q),0)/k;d=Math.max(d,-q)+h*h*k*.25}else if(p.cut){d=Math.max(d,q)}else{if(q>d+k)continue;const h=Math.max(k-Math.abs(d-q),0)/k;d=Math.min(d,q)-h*h*k*.25}}return disp?d+disp(x,y,z):d}
 const HOLD=.03;
 /** Netz aus Primitiven. o: {cell, bones:[Namen], disp, color(x,y,z,n)->[r,g,b], sharp} */
+/** Entfernt lose Stücke, die über der Höhe h beginnen und nirgends aufliegen. */
+function drop(I,P,h){const n=P.length/3,U=new Int32Array(n).map((_,i)=>i),f=i=>{while(U[i]!==i)i=U[i]=U[U[i]];return i},lo=new Float32Array(n).fill(1e9);for(let i=0;i<I.length;i+=3){const a=f(I[i]);U[f(I[i+1])]=a;U[f(I[i+2])]=a}for(let i=0;i<n;i++){const q=f(i);lo[q]=Math.min(lo[q],P[i*3+1])}let w=0;for(let i=0;i<I.length;i+=3)if(lo[f(I[i])]<h){I[w]=I[i];I[w+1]=I[i+1];I[w+2]=I[i+2];w+=3}I.length=w}
 export function mesh(prims,o){
   const c=o.cell,mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9];const inc=(q,r)=>{for(let i=0;i<3;i++){mn[i]=Math.min(mn[i],q[i]-r);mx[i]=Math.max(mx[i],q[i]+r)}};
   for(const p of prims){if(p.sub||p.cut)continue;if(p.t===0){const m=p.sq?Math.max(...p.sq,1):1;inc(p.a,p.ra*m);inc(p.b,p.rb*m)}else if(p.t===3)inc(p.c,0),inc([p.c[0]+Math.hypot(p.h[0],p.h[2]),p.c[1]+p.h[1],p.c[2]+Math.hypot(p.h[0],p.h[2])],0),inc([p.c[0]-Math.hypot(p.h[0],p.h[2]),p.c[1]-p.h[1],p.c[2]-Math.hypot(p.h[0],p.h[2])],0);else inc(p.c,Math.max(...p.r))}
@@ -37,6 +39,7 @@ export function mesh(prims,o){
     E(0,1);E(2,3);E(4,5);E(6,7);E(0,2);E(1,3);E(4,6);E(5,7);E(0,4);E(1,5);E(2,6);E(3,7);id[s]=P.length/3;P.push(mn[0]+(i+x/n)*c,mn[1]+(j+y/n)*c,mn[2]+(k+z/n)*c)}
   const I=[];const quad=(a,b,d,e,f)=>{if(a<0||b<0||d<0||e<0)return;if(f)I.push(a,b,d,a,d,e);else I.push(a,d,b,a,e,d)};
   for(let k=1;k<nz-1;k++)for(let j=1;j<ny-1;j++)for(let i=1;i<nx-1;i++){const s=k*nxy+j*nx+i,v=F[s]<0;if(v!==(F[s+1]<0))quad(id[s-nx-nxy],id[s-nxy],id[s],id[s-nx],v);if(v!==(F[s+nx]<0))quad(id[s-1-nxy],id[s-1],id[s],id[s-nxy],v);if(v!==(F[s+nxy]<0))quad(id[s-1-nx],id[s-nx],id[s],id[s-1],v)}
+  if(o.still)drop(I,P,o.still);
   const n=P.length/3,Nn=new Float32Array(n*3),pos=new Float32Array(P),e=c*.6;const cellL=(x,y,z)=>BL.get((((z-mn[2])/c|0)/B|0)*1e6+(((y-mn[1])/c|0)/B|0)*1e3+(((x-mn[0])/c|0)/B|0))||prims;let lp=prims;const f=(x,y,z)=>field(lp,x,y,z,o.disp);
   const col=o.color?new Float32Array(n*3):null,si=new Uint16Array(n*4),sw=new Float32Array(n*4),bones=o.bones;
   for(let i=0;i<n;i++){let x=pos[i*3],y=pos[i*3+1],z=pos[i*3+2];lp=cellL(x,y,z);let gx=f(x+e,y,z)-f(x-e,y,z),gy=f(x,y+e,z)-f(x,y-e,z),gz=f(x,y,z+e)-f(x,y,z-e);const l=S(gx*gx+gy*gy+gz*gz)||1;gx/=l;gy/=l;gz/=l;

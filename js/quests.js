@@ -22,7 +22,7 @@ export const QUESTS=[
  {t:'Der Weg nach Westen',d:'Ein Pass führt durch das Gebirge ins Faulmoor. Dort wächst härteres Holz.',to:over('moor'),need:g=>[['Faulmoor erreicht',f(g,'l_moor'),1],['Moorholz',n(g,'bogwood'),6],['Sumpferz',n(g,'bronze'),8]]},
  {t:'Moorbronze',d:'Schmiede aus dem Sumpferz eine neue Picke und eine Waffe.',need:g=>[['Moorbronzepicke',m(g,'pick3'),1],['Waffe aus dem Moor',m(g,'blade3','bow3','axe3'),1]]},
  {t:'Die Moormutter',d:'Im Versunkenen Tempel schlägt ein Herz, das längst stillstehen sollte.',to:over('moor','tempel'),need:g=>[['Moormutter besiegt',s(g,'b_moor'),1]]},
- {t:'Gegen die Kälte',d:'Im Norden wartet der Frostkamm. Fertige einen Wolfspelz an der Werkbank oder braue Wärmetränke am Feuer.',need:g=>[['Wärmeschutz',g.made.warm||g.guardOf('warm')>=.6?1:0,1]]},
+ {t:'Gegen die Kälte',d:'Im Norden wartet der Frostkamm. Nähe dir Wolfspelze an der Werkbank und braue am Feuer einen Wärmetrank für den Notfall.',need:g=>[['Teile aus Wolfspelz',g.guardOf('warm')>=.6?2:['head','chest','legs'].filter(k=>g.got['r2l_'+k]).length,2],['Wärmetrank',g.got.warm||0,1]]},
  {t:'Der Frostkamm',d:'Überquere den Nordpass. Feuer und Pelze halten dich am Leben.',to:over('frost'),need:g=>[['Frostkamm erreicht',f(g,'l_frost'),1],['Frostholz',n(g,'frostwood'),6],['Firnerz',n(g,'firn'),8]]},
  {t:'Firnstahl',d:'Schmiede Picke und Waffe aus Firnstahl.',need:g=>[['Firnstahlpicke',m(g,'pick4'),1],['Waffe aus Firnstahl',m(g,'blade4','bow4','axe4'),1]]},
  {t:'Der Firnkönig',d:'Tief im Eisschlund sitzt einer, der den Winter nicht enden lässt.',to:over('frost','eisschlund'),need:g=>[['Firnkönig besiegt',s(g,'b_frost'),1]]},
@@ -32,6 +32,7 @@ export const QUESTS=[
  {t:'Herr der Randmark',d:'Vier Throne stehen leer, und der Fahl fürchtet deine Glut. Diese Lande gehören nun dir.',need:()=>[]}];
 /** Inschriften: take wird abgegeben, kill zählt ab der Annahme. */
 export const SIDE={
+ folk:{t:'Verschollene der Randmark',auto:g=>g.quest>=4,need:g=>[['Überlebende gerettet',Object.keys(g.folk).length,4],['Bei dir eingezogen',Object.values(g.folk).filter(x=>x>0).length,4]],end:'Dein Haus ist wieder ein Dorf'},
  glut:{t:'Nahrung für die Glut',auto:g=>g.flags.ash,need:g=>[['Trophäen in die Glut gelegt',g.flame,4]],end:'Die Glut brennt heller als je zuvor'},
  nacht:{t:'Wenn es dunkel wird',auto:g=>g.quest>=8&&g.built.bed,need:g=>[['Überfall auf dein Haus abgewehrt',s(g,'raids'),1]],give:{iron:6,resin:4},end:'Dein Haus hat die Nacht überstanden'},
  kreis:{at:'stones',t:'Stimmen im Kreis',d:'„Schweigt sie zum Schweigen.“ Erlöse Fahlgänger im Nebeltal oder in der Wurzelhöhle.',kill:['husk',6],nm:'Fahlgänger erlöst',give:{heal:2,iron:6}},

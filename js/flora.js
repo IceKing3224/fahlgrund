@@ -62,15 +62,15 @@ function stick(){return mergeGeos([tube([V(-.55,.04,0),V(-.1,.06,.05),V(.3,.05,-
 // Definition der Vorkommen: Werkzeug, Trefferpunkte, Ertrag
 /** pow: nötige Güte von Axt oder Picke, fx: Farbe der Splitter. */
 export const NODE={
- alder:{name:'Moorerle',tool:'axe',pow:2,hp:6,yield:{bogwood:4},per:{bogwood:1},tree:1},
- pine:{name:'Firntanne',tool:'axe',pow:3,hp:7,yield:{frostwood:4,resin:1},per:{frostwood:1},tree:1},
- char:{name:'Kohlbaum',tool:'axe',pow:4,hp:7,yield:{emberwood:4},per:{emberwood:1},tree:1},
- bogore:{name:'Sumpferz',tool:'pick',pow:2,hp:7,yield:{stone:1,bronze:3},per:{bronze:1}},
- frostore:{name:'Firnerz',tool:'pick',pow:3,hp:8,yield:{stone:1,firn:3},per:{firn:1}},
+ alder:{name:'Moorerle',tool:'axe',pow:2,hp:6,yield:{bogwood:5},per:{},tree:1},
+ pine:{name:'Firntanne',tool:'axe',pow:3,hp:7,yield:{frostwood:5,resin:1},per:{},tree:1},
+ char:{name:'Kohlbaum',tool:'axe',pow:4,hp:7,yield:{emberwood:5},per:{},tree:1},
+ bogore:{name:'Sumpferz',tool:'pick',pow:2,hp:7,yield:{stone:1,bronze:4},per:{}},
+ frostore:{name:'Firnerz',tool:'pick',pow:3,hp:8,yield:{stone:1,firn:4},per:{}},
  crystal:{name:'Frostkristall',tool:'pick',pow:3,hp:5,yield:{crystal:2},per:{}},
- glutore:{name:'Gluterz',tool:'pick',pow:4,hp:9,yield:{stone:1,glut:3},per:{glut:1}},
+ glutore:{name:'Gluterz',tool:'pick',pow:4,hp:9,yield:{stone:1,glut:4},per:{}},
  obsid:{name:'Obsidian',tool:'pick',pow:4,hp:6,yield:{obsidian:3},per:{}},
- reed:{name:'Rohrkolben',hand:1,yield:{reed:2}},
+ reed:{name:'Rohrkolben',hand:1,yield:{reed:2,fiber:1}},
  lotus:{name:'Sumpfblüte',hand:1,yield:{lotus:1}},
  frostfl:{name:'Eisblume',hand:1,yield:{frostfl:1}},
  ashlily:{name:'Aschenlilie',hand:1,yield:{ashlily:1}},
