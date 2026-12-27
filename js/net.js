@@ -3,15 +3,18 @@
 // Mitspieler schicken Wünsche („Teil bauen“, „Tier getroffen“) und bekommen das Ergebnis zurück.
 // Zwei Kanäle je Mitspieler: „e“ für Ereignisse (geordnet, sicher), „f“ für laufende Bewegungen.
 import * as THREE from 'three';
-import {V,clamp,damp,smooth,angDiff} from './core.js';
+import {V,clamp,damp,angDiff} from './core.js';
 import {NODE} from './flora.js';
-import {ITEMS,model} from './items.js';
+import {ITEMS,SETS,SLOTS,model,mount} from './items.js';
+import {KINDS,FACTS,kindOf} from './foes.js';
 import {PIECES} from './build.js';
 import {ORIGINS} from './game.js';
-import {buildHumanoid,DEFAULT_LOOK,HAIRS,BEARDS,PAINTS,OUTFITS} from './humanoid.js';
+import {buildHumanoid,setGear,DEFAULT_LOOK,HAIRS,BEARDS,PAINTS,OUTFITS} from './humanoid.js';
 
-const VER=1,PRE='fahlgrund-koop-',ABC='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',MAX=4,HZ=15;
-const KINDS=['deer','boar','wolf','husk'],ACTS=['swing','swing2','chop','mine','gather','eat','build'],HOLD=['axe','pick','blade','bow','torch','hammer'];
+const VER=2,PRE='fahlgrund-koop-',ABC='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',MAX=4,HZ=15;
+const ACTS=['swing','swing2','swing3','punch','chop','mine','gather','eat','build'],HOLD=['hammer',...Object.keys(ITEMS).filter(k=>ITEMS[k].hold)];
+const wx=x=>num(x,-640,4400);
+const cleanGear=q=>{const o={};if(q&&typeof q==='object')for(const k of SLOTS)if(Object.hasOwn(SETS,q[k]))o[k]=q[k];return o};
 const num=(x,a=-1e4,b=1e4,d=0)=>typeof x==='number'&&Number.isFinite(x)?clamp(x,a,b):d;
 const text=(s,n)=>String(s??'').replace(/[\p{C}\p{Zl}\p{Zp}]/gu,' ').trim().slice(0,n);
 const r2=x=>Math.round(x*100)/100;
@@ -24,7 +27,7 @@ export function cleanLook(l){l=l&&typeof l==='object'?l:{};const o={...DEFAULT_L
   o.form=l.form==='f'?'f':'m';o.height=num(l.height,.92,1.08,1);for(const k of['scar','hood','cloak'])o[k]=l[k]?1:0;
   for(const k of['skin','eyeColor','hairColor','paintColor','c1','c2'])if(/^#[0-9a-f]{6}$/i.test(l[k]))o[k]=l[k];
   for(const[k,L]of[['hair',HAIRS],['beard',BEARDS],['paint',PAINTS],['outfit',OUTFITS]])if(L.some(x=>x[0]===l[k]))o[k]=l[k];
-  if(Object.hasOwn(ORIGINS,l.origin))o.origin=l.origin;o.name=text(l.name,18)||'Namenlos';return o}
+  if(Object.hasOwn(ORIGINS,l.origin))o.origin=l.origin;o.gear=cleanGear(l.gear);o.name=text(l.name,18)||'Namenlos';return o}
 const okPiece=p=>p&&typeof p==='object'&&Object.hasOwn(PIECES,p.t)&&['x','y','z','ry'].every(k=>Number.isFinite(p[k])&&Math.abs(p[k])<1e4)&&(PIECES[p.t].free||['f','i','j','l','e','r'].every(k=>Number.isInteger(p[k])&&Math.abs(p[k])<1e4));
 const okFrame=F=>F&&['x','y','z','ry'].every(k=>Number.isFinite(F[k]));
 
@@ -34,18 +37,18 @@ class Avatar{
     this.rig.foot=run=>{if(this.d<16)g.snd.play(run>.5?'run':'step',{at:this.pos,surf:g.surfAt(this.pos)})}}
   get dead(){return!!(this.fl&16)}get crouching(){return!!(this.fl&2)}get asleep(){return!!(this.fl&32)}get spd(){return this.rig.spd}get origin(){return this.look.origin}
   /** Bewegungsdaten: x,y,z,Blick,vx,vz,Schalter,Neigung,Spannung,Handlungszähler,Handlung,Hand,Leben */
-  pose(a){if(!Array.isArray(a))return;const f=num(a[6],0,255)|0;this.t.set(num(a[0],-300,300),num(a[1],-50,300),num(a[2],-300,300));this.ty=num(a[3],-1e5,1e5);this.v.set(num(a[4],-20,20),0,num(a[5],-20,20));if(f&8&&!(this.fl&8))this.rollT=.58;if(!(f&16))this.deadT=0;this.fl=f;this.pitch=num(a[7],-1.5,1.5);this.draw=num(a[8],0,1);const s=num(a[9],0,1e9);if(s!==this.act){if(this.act>=0&&ACTS[a[10]])this.rig.play(ACTS[a[10]],null,1);this.act=s}this.hold=HOLD[a[11]]||null;this.hp=num(a[12],0,1);if(this.fresh){this.pos.copy(this.t);this.yaw=this.ty;this.fresh=false}this.seen=performance.now()}
-  equip(id){if(this.tool===id)return;for(const k in this.tools)this.tools[k].visible=false;this.g.fx.drop(this);this.torch=null;this.tool=id;if(!id)return;let t=this.tools[id];if(!t){t=new THREE.Group();const m=model(id);t.add(m);const L=id==='bow'||id==='torch',h=this.ch.userData;t.rotation.x=Math.PI/2;t.position.copy(h.rig.r[L?'L':'R'].f).multiplyScalar(.062).add(V(L?-.012:.012,-.006,0));h.B[L?'haL':'haR'].add(t);t.userData=m.userData;this.tools[id]=t}t.visible=true;if(id==='torch')this.torch=this.g.fx.fire(V(),.34,this,{int:26,smoke:0})}
+  pose(a){if(!Array.isArray(a))return;const f=num(a[6],0,255)|0;this.t.set(wx(a[0]),num(a[1],-50,300),num(a[2],-640,640));this.ty=num(a[3],-1e5,1e5);this.v.set(num(a[4],-20,20),0,num(a[5],-20,20));if(f&8&&!(this.fl&8))this.rollT=.58;if(f&16&&!(this.fl&16))this.rig.die(-1);else if(!(f&16)&&this.rig.down)this.rig.rise();this.fl=f;this.pitch=num(a[7],-1.5,1.5);this.draw=num(a[8],0,1);const s=num(a[9],0,1e9);if(s!==this.act){if(this.act>=0&&ACTS[a[10]])this.rig.play(ACTS[a[10]],null,1);this.act=s}this.hold=HOLD[a[11]]||null;this.hp=num(a[12],0,1);if(this.fresh){this.pos.copy(this.t);this.yaw=this.ty;this.fresh=false}this.seen=performance.now()}
+  equip(id){if(this.tool===id)return;for(const k in this.tools)this.tools[k].visible=false;this.g.fx.drop(this);this.torch=null;this.tool=id;if(!id)return;let t=this.tools[id];if(!t)t=this.tools[id]=mount(this.ch,id);t.visible=true;if(id==='torch')this.torch=this.g.fx.fire(V(),.34,this,{int:26,smoke:0})}
   update(dt){const g=this.g,P=this.pos,ch=this.ch,old=performance.now()-this.seen>600;if(!old){this.t.x+=this.v.x*dt;this.t.z+=this.v.z*dt}
     if(P.distanceTo(this.t)>7)P.copy(this.t);else for(const k of['x','y','z'])P[k]=damp(P[k],this.t[k],13,dt);
     const dy=angDiff(this.yaw,this.ty);this.yaw+=dy*(1-Math.exp(-13*dt));this.d=Math.hypot(P.x-g.pos.x,P.z-g.pos.z);ch.visible=this.d<130;this.equip(this.hold);ch.position.copy(P);ch.rotation.y=this.yaw;if(!ch.visible){if(this.torch)this.torch.on=false;return}
     const cy=Math.cos(this.yaw),sy=Math.sin(this.yaw),hs=old?0:Math.hypot(this.v.x,this.v.z),gr=!!(this.fl&1),aim=!!(this.fl&4);
     const gh=(x,z)=>g.sol.ground(P.x+x*cy+z*sy,P.z-x*sy+z*cy,P.y)-P.y;
-    this.rig.update(dt,{speed:hs/this.look.height,vel:{x:this.v.x*cy-this.v.z*sy,z:this.v.x*sy+this.v.z*cy},grounded:gr||this.rollT>0,crouch:this.crouching||this.rollT>0?1:0,bow:aim?1:0,draw:this.draw,pitch:this.pitch,turn:dy*4,hold:this.tool,gh:gr&&this.d<35?gh:null,look:0});
+    this.rig.update(dt,{speed:hs/this.look.height,vel:{x:this.v.x*cy-this.v.z*sy,z:this.v.x*sy+this.v.z*cy},grounded:gr||this.rollT>0,vy:this.v.y,crouch:this.crouching?1:0,tuck:this.rollT>0?1:0,block:this.fl&64?1:0,guard:this.fl&128?1:0,bow:aim?1:0,draw:this.draw,pitch:this.pitch,turn:dy*4,hold:ITEMS[this.tool]?.tool==='bow'?'bow':this.tool,gh:gr&&this.d<35?gh:null,look:0});
     if(this.torch){this.torch.on=true;this.tools.torch.userData.tip.getWorldPosition(this.torch.p)}
-    if(this.tool==='bow'){const u=this.tools.bow.userData,d=this.rig.bow>.7?this.draw:0,q=u.string.geometry.attributes.position;q.setZ(1,-.10-.47*d);q.needsUpdate=true;u.arrow.visible=this.draw>0;u.arrow.position.z=-.10-.47*d}
+    g.fx.trail(this,this.rig.cutting&&this.tool&&this.d<40?this.tools[this.tool]:null);if(ITEMS[this.tool]?.tool==='bow'){const u=this.tools[this.tool].userData,d=this.rig.bow>.7?this.draw:0,q=u.string.geometry.attributes.position;q.setZ(1,-.10-.47*d);q.needsUpdate=true;u.arrow.visible=this.draw>0;u.arrow.position.z=-.10-.47*d}
     ch.rotation.order='YXZ';if(this.rollT>0){this.rollT-=dt;const k=clamp(1-this.rollT/.58),q=k*Math.PI*2;ch.rotation.x=q;ch.position.y+=(1-Math.cos(q))*.45;ch.position.x-=sy*Math.sin(q)*.5;ch.position.z-=cy*Math.sin(q)*.5}
-    else if(this.dead){this.deadT+=dt;const f=smooth(0,.7,this.deadT);ch.rotation.x=-1.5*f;ch.position.y+=.12*f}else ch.rotation.x=0}
+    else ch.rotation.x=0}
   remove(){this.g.fx.drop(this);this.g.scene.remove(this.ch);this.ch.traverse(o=>{if(o.isSkinnedMesh)o.geometry.dispose()})}}
 
 let lib=null;const loadLib=()=>lib||(lib=new Promise((ok,no)=>{if(window.Peer)return ok(window.Peer);const s=document.createElement('script');s.src='vendor/peerjs.min.js';s.onload=()=>window.Peer?ok(window.Peer):no(Error('lib'));s.onerror=()=>{lib=null;no(Error('lib'))};document.head.append(s)}));
@@ -86,26 +89,27 @@ export class Net{
   drop(id){const a=this.av.get(id);if(!a)return;this.g.emit('msg',a.name+' hat die Welt verlassen.');a.remove();this.av.delete(id);this.emit('change')}
   leave(quiet){const was=this.role;this.tk=null;if(was==='host')this.all({k:'bye'});for(const a of this.av.values())a.remove();this.av.clear();const p=this.p,cs=[...this.cons.values()];this.p=null;this.cons.clear();this.role=null;this.live=false;this.zz=false;this.q=null;if(p)setTimeout(()=>{for(const k of cs)try{k.e.close();k.f?.close()}catch{}p.destroy()},was==='host'?300:0);if(was)this.emit('change');if(!quiet&&was)this.emit('left')}
   // ---- Laufende Zustände
-  me(){const g=this.g,r=g.rig,a=r.act;if(a&&a!==this.la){this.actN++;this.actK=Math.max(0,ACTS.indexOf(a.n))}this.la=a;const aim=r.bow>.3&&g.held==='bow';const f=(g.gr?1:0)|(g.crouching?2:0)|(aim?4:0)|(g.rollT>0?8:0)|(g.dead?16:0)|(this.zz?32:0);return[r2(g.pos.x),r2(g.pos.y),r2(g.pos.z),r2(g.yaw),r2(g.vel.x),r2(g.vel.z),f,r2(aim?-g.cp:-g.cp*.35),r2(g.drawT||0),this.actN,this.actK,HOLD.indexOf(g.tool),r2(g.hp/g.maxHp)]}
-  herd(){return this.g.beasts.map(b=>[b.id,KINDS.indexOf(b.kind),Math.round(b.p.x*20),Math.round(b.p.z*20),Math.round(angDiff(0,b.yaw)*50),Math.round(b.sp*10),(b.dead?1:0)|(b.loot?2:0)|(b.st==='hunt'?4:0)|(b.st==='idle'&&!b.dst&&b.alert<.2&&b.kind!=='wolf'?8:0)|(b.alert>.2?16:0),b.an||0,b.tg??-1])}
+  me(){const g=this.g,r=g.rig,a=r.act;if(a&&a!==this.la){this.actN++;this.actK=Math.max(0,ACTS.indexOf(a.n))}this.la=a;const aim=r.bow>.3&&ITEMS[g.held]?.tool==='bow';const f=(g.gr?1:0)|(g.crouching?2:0)|(aim?4:0)|(g.rollT>0?8:0)|(g.dead?16:0)|(this.zz?32:0)|(g.blk?64:0)|(g.combat>0?128:0);return[r2(g.pos.x),r2(g.pos.y),r2(g.pos.z),r2(g.yaw),r2(g.vel.x),r2(g.vel.z),f,r2(aim?-g.cp:-g.cp*.35),r2(g.drawT||0),this.actN,this.actK,HOLD.indexOf(g.tool),r2(g.hp/g.maxHp)]}
+  /** Tiere in der Nähe eines Mitspielers; weiter entfernte braucht er nicht zu kennen. */
+  herd(P){return this.g.beasts.filter(b=>Math.abs(b.p.x-P.x)<125&&Math.abs(b.p.z-P.z)<125).map(b=>{const s=b.ma==null?0:angDiff(b.yaw,b.ma)>0?32:64;return[b.id,KINDS.indexOf(b.kind),Math.round(b.p.x*20),Math.round(b.p.z*20),Math.round(angDiff(0,b.yaw)*50),Math.round(b.sp*10),(b.dead?1:0)|(b.loot?2:0)|(b.st==='hunt'?4:0)|(b.st==='idle'&&!b.dst&&b.alert<.2&&b.kind!=='wolf'?8:0)|(b.alert>.2?16:0)|s,b.an||0,b.tg??-1,b.ak||0,b.K.boss?Math.ceil(b.hp/b.max*200):0]})}
   send(k,id,m){const c=k.f?.open?k.f:k.e;if(!c.open||(c.dataChannel?.bufferedAmount||0)>60000)return;try{c.send(m)}catch{}}
   /** Je Bildtakt: Figuren bewegen, Zustände verschicken, Verbindungen prüfen. */
   tick(dt){if(!this.active)return;const g=this.g,now=performance.now();for(const a of this.av.values())a.update(dt);this.acc+=dt;if(this.acc<1/HZ)return;this.acc=Math.min(this.acc-1/HZ,1/HZ);this.n++;
     if(this.zz&&(g.dead||g.combat>0||Math.hypot(g.vel.x,g.vel.z)>1))this.zz=false;
-    if(this.host){if(this.cons.size){const P=[[0,this.me()]];for(const a of this.av.values())if(!a.fresh)P.push([a.id,a.raw]);const m={n:this.n,p:P,t:[g.atmo.day,Math.round(g.atmo.hour*1e3)/1e3,r2(g.atmo.rainTarget)],z:this.zc||0};if(this.n%2===0)m.b=this.herd();for(const[id,k]of this.cons)if(k.in)this.send(k,id,m)}
+    if(this.host){if(this.cons.size){const P=[[0,this.me()]];for(const a of this.av.values())if(!a.fresh)P.push([a.id,a.raw]);const m={n:this.n,p:P,t:[g.atmo.day,Math.round(g.atmo.hour*1e3)/1e3,r2(g.atmo.rainTarget)],z:this.zc||0};for(const[id,k]of this.cons)if(k.in){const a=this.av.get(id);if(this.n%2===0&&a)m.b=this.herd(a.pos);this.send(k,id,m)}}
       const pl=[{asleep:this.zz,dead:g.dead},...this.av.values()];this.zc=pl.filter(a=>a.asleep).length;if(this.zc&&pl.every(a=>a.asleep||a.dead)){this.zz=false;for(const a of this.av.values())a.fl&=~32;this.all({k:'mo'});g.emit('sleep')}}
     else{const k=this.cons.get(0);if(k)this.send(k,0,{n:this.n,p:this.me()})}
     for(const[id,k]of[...this.cons])if(now-k.last>(k.in||this.guest?14000:120000)){if(this.guest)return this.gone('lost');this.lost(id,k)}}
-  fast(m,id,k){if(num(m.n,0,1e12)<=k.fn)return;k.fn=m.n;const g=this.g;if(this.host){const a=this.av.get(id);if(a&&Array.isArray(m.p)&&m.p.length<16){a.pose(m.p);a.raw=m.p}return}
+  fast(m,id,k){if(num(m.n,0,1e12)<=k.fn)return;k.fn=m.n;const g=this.g;if(this.host){const a=this.av.get(id);if(a&&Array.isArray(m.p)&&m.p.length<20){a.pose(m.p);a.raw=m.p}return}
     if(!this.live)return;if(Array.isArray(m.p))for(const x of m.p.slice(0,MAX))if(Array.isArray(x)&&x[0]!==this.id)this.av.get(x[0])?.pose(x[1]);
     if(Array.isArray(m.t)){const at=g.atmo;at.day=num(m.t[0],1,1e6,1)|0;const h=num(m.t[1],0,24,12),d=h-at.hour;at.hour=Math.abs(d)>.12?h:clamp(at.hour+d*.1,0,23.999);at.rainTarget=num(m.t[2],0,1);at.weatherT=99}
     this.zc=num(m.z,0,MAX);if(Array.isArray(m.b))this.flock(m.b.slice(0,120))}
-  flock(L){const g=this.g,seen=new Set();for(const b of L){if(!Array.isArray(b))continue;const[id,ki,x,z,yaw,sp,f,an,tg]=b.map(q=>num(q,-1e9,1e9));if(!KINDS[ki])continue;seen.add(id);let o=g.beasts.find(q=>q.id===id);if(!o){if(f&1&&!(f&2))continue;o=g.spawnBeast(KINDS[ki],clamp(x/20,-300,300),clamp(z/20,-300,300));o.id=id;o.yaw=yaw/50;o.an=an;o.side=1;if(f&1)o.dead=2}
-      o.T=[clamp(x/20,-300,300),clamp(z/20,-300,300),yaw/50,clamp(sp/10,0,15)];o.fl=f;o.tg=tg;if(f&1&&!o.dead){o.dead=.001;o.side=Math.random()<.5?1:-1}if(o.loot&&!(f&2)){o.loot=false;o.lt=Math.max(o.dead,.001)}
-      if(f&4&&o.st!=='hunt')g.sndAt(o.kind==='wolf'?'growl':o.kind,o.p,40);o.st=f&4?'hunt':'idle';if(an!==o.an){o.an=an;if(o.kind==='husk')o.rig.play('claw');else o.rig.attack();g.sndAt(o.kind==='wolf'?'growl':o.kind,o.p,40)}}
+  flock(L){const g=this.g,seen=new Set();for(const b of L){if(!Array.isArray(b))continue;const[id,ki,x,z,yaw,sp,f,an,tg,ak,hp]=b.map(q=>num(q,-1e9,1e9));if(!KINDS[ki])continue;seen.add(id);const X=wx(x/20),Z=num(z/20,-640,640);let o=g.beasts.find(q=>q.id===id);if(!o){if(f&1&&!(f&2))continue;o=g.spawnBeast(KINDS[ki],X,Z);o.id=id;o.yaw=yaw/50;o.an=an;if(f&1)o.dead=2}
+      o.T=[X,Z,yaw/50,clamp(sp/10,0,15)];o.fl=f;o.tg=tg;if(o.K.boss)o.hp=o.max*clamp(hp/200);if(f&1&&!o.dead){g.embody(o);o.dead=.001;o.side=Math.random()<.5?1:-1}if(o.loot&&!(f&2)){o.loot=false;o.lt=Math.max(o.dead,.001)}
+      if(f&4&&o.st!=='hunt')g.sndAt(o.K.snd||'deer',o.p,40);o.st=f&4?'hunt':'idle';if(an!==o.an){o.an=an;if(o.rig&&!o.dead){if(o.K.hum)o.rig.play(FACTS[ak]||'claw');else o.rig.attack();g.sndAt(ak===5?'boss':o.K.snd,o.p,40)}}}
     for(const o of g.beasts)if(!seen.has(o.id)){g.scene.remove(o.g);o.gone=true}}
   /** Tier beim Mitspieler: folgt den Daten des Gastgebers. */
-  follow(b,dt){const g=this.g,P=g.pos;if(b.dead)return g.deadBeast(b,dt);const T=b.T;if(!T)return;const d=Math.hypot(P.x-b.p.x,P.z-b.p.z);T[0]+=Math.sin(T[2])*T[3]*dt;T[1]+=Math.cos(T[2])*T[3]*dt;if(Math.hypot(T[0]-b.p.x,T[1]-b.p.z)>8){b.p.x=T[0];b.p.z=T[1];b.p.y=g.ter.h(T[0],T[1])}b.p.x=damp(b.p.x,T[0],9,dt);b.p.z=damp(b.p.z,T[1],9,dt);const dy=angDiff(b.yaw,T[2]);b.yaw+=dy*(1-Math.exp(-9*dt));b.sp=T[3];b.alert=b.fl&16?1:0;if(b.tg===this.id&&b.st==='hunt')g.combat=4;g.poseBeast(b,dt,d,dy,b.fl&8?1:0,b.fl&20?clamp(angDiff(b.yaw,Math.atan2(P.x-b.p.x,P.z-b.p.z)),-1,1):0)}
+  follow(b,dt){const g=this.g,P=g.pos;if(b.dead)return g.deadBeast(b,dt);const T=b.T;if(!T)return;const d=Math.hypot(P.x-b.p.x,P.z-b.p.z);if(d<105)g.embody(b);b.ma=b.fl&96?T[2]+(b.fl&32?1.6:-1.6):null;const m=b.ma??T[2];T[0]+=Math.sin(m)*T[3]*dt;T[1]+=Math.cos(m)*T[3]*dt;if(Math.hypot(T[0]-b.p.x,T[1]-b.p.z)>8){b.p.x=T[0];b.p.z=T[1];b.p.y=g.ter.h(T[0],T[1])}b.p.x=damp(b.p.x,T[0],9,dt);b.p.z=damp(b.p.z,T[1],9,dt);const dy=angDiff(b.yaw,T[2]);b.yaw+=dy*(1-Math.exp(-9*dt));b.sp=T[3];b.alert=b.fl&16?1:0;if(b.tg===this.id&&b.st==='hunt')g.combat=4;if(b.g)g.poseBeast(b,dt,d,dy,b.fl&8?1:0,b.fl&20?clamp(angDiff(b.yaw,Math.atan2(P.x-b.p.x,P.z-b.p.z)),-1,1):0)}
   // ---- Ereignisse
   who(id){return id===this.id?this.g.look.name:this.av.get(id)?.name||'Jemand'}
   add(id,look,quiet){this.av.get(id)?.remove();const a=new Avatar(this.g,id,look);this.av.set(id,a);if(!quiet)this.g.emit('banner',a.name,'betritt die Welt');this.emit('change')}
@@ -118,7 +122,7 @@ export class Net{
   /** Mitspieler: Welt ist aufgebaut, ab jetzt Ereignisse anwenden. */
   start(){this.live=true;this.cut=null;const q=this.q;this.q=[];for(const m of q)this.recv(m,0);this.emit('change')}
   enterGuest(m,id,k){const g=this.g,w={...g.saveWorld(),ps:[[0,g.look],...this.mates.map(a=>[a.id,a.look])]},s=JSON.stringify(w);for(let i=0;i<s.length;i+=3000)this.to(id,{k:'w',d:s.slice(i,i+3000),e:i+3000>=s.length?1:0});k.in=true;this.add(id,m.look);this.all({k:'pj',id,look:this.av.get(id).look},id)}
-  cleanWorld(w){const o={day:num(w.day,1,1e6,1)|0,hour:num(w.hour,0,23.99,8),gone:[],frames:[],pieces:[],opened:[],ash:w.ash?1:0,ps:[]};for(const x of w.gone||[])if(Array.isArray(x))o.gone.push([num(x[0])|0,num(x[1],0,1e5,900)]);for(const F of w.frames||[])o.frames.push(okFrame(F)?{x:F.x,y:F.y,z:F.z,ry:F.ry}:{x:0,y:-99,z:0,ry:0});for(const p of(w.pieces||[]).slice(0,6000))if(okPiece(p)&&Number.isInteger(p.id))o.pieces.push(p);for(const c of w.opened||[])o.opened.push(String(c));for(const x of(w.ps||[]).slice(0,MAX))if(Array.isArray(x)&&Number.isInteger(x[0]))o.ps.push(x);return o}
+  cleanWorld(w){const o={nn:num(w.nn,0,1e6)|0,day:num(w.day,1,1e6,1)|0,hour:num(w.hour,0,23.99,8),gone:[],frames:[],pieces:[],opened:[],ash:w.ash?1:0,ps:[]};for(const x of w.gone||[])if(Array.isArray(x))o.gone.push([num(x[0])|0,num(x[1],0,1e5,900)]);for(const F of w.frames||[])o.frames.push(okFrame(F)?{x:F.x,y:F.y,z:F.z,ry:F.ry}:{x:0,y:-99,z:0,ry:0});for(const p of(w.pieces||[]).slice(0,6000))if(okPiece(p)&&Number.isInteger(p.id))o.pieces.push(p);for(const c of w.opened||[])o.opened.push(String(c));for(const x of(w.ps||[]).slice(0,MAX))if(Array.isArray(x)&&Number.isInteger(x[0]))o.ps.push(x);return o}
   // Welt: Pflanzen und Steine
   nodeHit(n){this.tell({k:'nh',i:n.id})}
   nodeGone(n,t,dir){this.tell({k:'ng',i:n.id,t,d:dir==null?null:r2(dir)})}
@@ -128,12 +132,18 @@ export class Net{
   h_ng(m,id){this.ng(m);this.all(m,id)}g_ng(m){this.ng(m)}
   g_nr(m){const n=this.g.flora.nodes[m.i];if(n){n.alive=true;n.hp=NODE[n.kind].hp||1;this.g.flora.dirty=true}}
   // Tiere
-  h_hb(m,id){const g=this.g,b=g.beasts.find(b=>b.id===m.i),a=this.av.get(id);if(!b||b.dead||!a)return;const d=num(m.d,0,160);g.wound(b,d,a.pos);g.hurtFx(b);this.all({k:'hf',i:b.id},id)}
-  g_hf(m){const b=this.g.beasts.find(b=>b.id===m.i);if(b)this.g.hurtFx(b)}
-  g_kl(m){if(KINDS.includes(m.t))this.g.killed(m.t)}
-  g_bi(m){this.g.damage(num(m.d,0,60),{x:num(m.x),z:num(m.z)})}
+  h_hb(m,id){const g=this.g,b=g.beasts.find(b=>b.id===m.i),a=this.av.get(id);if(!b||b.dead||!a)return;const d=num(m.d,0,420),s=m.s?1:0,x=a.pos.x,z=a.pos.z;g.embody(b);g.hurtFx(b,a.pos,s);this.all({k:'hf',i:b.id,s,x:r2(x),z:r2(z)},id);g.wound(b,d,a.pos,s)}
+  g_hf(m){const b=this.g.beasts.find(b=>b.id===m.i);if(b?.g)this.g.hurtFx(b,{x:num(m.x),z:num(m.z)},m.s?1:0)}
+  g_kl(m){if(KINDS.includes(m.t))this.g.killed(m.t,{x:num(m.x)})}
+  g_bi(m){this.g.damage(num(m.d,0,120),{x:num(m.x),z:num(m.z)},num(m.i,1,1e9,1))}
+  // Parade: der Angreifer taumelt
+  h_py(m){const b=this.g.beasts.find(b=>b.id===m.i);if(b&&!b.dead){this.g.stagger(b,b.K.boss?.9:1.7);this.all({k:'st',i:b.id})}}
+  g_st(m){const b=this.g.beasts.find(b=>b.id===m.i);if(b?.g&&!b.dead)this.g.stagger(b,.5)}
+  g_mk(m){if(!Array.isArray(m.l)||this.g.marks.length>200)return;const L=m.l.slice(0,60).filter(a=>Array.isArray(a)&&a.length===4).map(a=>[wx(a[0]),num(a[1],-640,640),num(a[2],.3,8,1),num(a[3],.2,6,1)]);this.g.mark(L,/^#[0-9a-f]{6}$/i.test(m.c)?m.c:'#ff6a40',num(m.d,0,120),true)}
+  gw(m,id){const a=this.av.get(id);if(a){a.look.gear=cleanGear(m.g);setGear(a.ch,a.look.gear)}}
+  h_gw(m,id){this.gw(m,id);this.all({k:'gw',g:cleanGear(m.g),by:id},id)}g_gw(m){this.gw(m,m.by|0)}
   h_lo(m,id){const b=this.g.beasts.find(b=>b.id===m.i);if(!b?.dead||!b.loot)return;b.loot=false;b.lt=b.dead;this.to(id,{k:'lt',t:KINDS.indexOf(b.kind)})}
-  g_lt(m){const k=KINDS[m.t];if(k)this.g.spoils(k)}
+  g_lt(m){const k=KINDS[m.t];if(k&&kindOf(k))this.g.spoils(k)}
   arrow(o,v,k){this.tell({k:'ar',o:o.toArray().map(r2),v:v.toArray().map(r2),s:r2(k)})}
   ar(m){if(!Array.isArray(m.o)||!Array.isArray(m.v))return;const g=this.g,o=V(...m.o.slice(0,3).map(x=>num(x))),v=V(...m.v.slice(0,3).map(x=>num(x,-60,60)));if(g.arrows.length>60)return;const q=model('arrow1');q.position.copy(o);g.scene.add(q);g.arrows.push({m:q,v,t:0,k:0,ghost:1});g.sndAt('bow',o,30)}
   h_ar(m,id){this.ar(m);this.all(m,id)}g_ar(m){this.ar(m)}

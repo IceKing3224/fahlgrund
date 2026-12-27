@@ -66,9 +66,9 @@ const KEYS=[
  {t:24, zen:'#0a121e',hor:'#1c2c3a',sun:'#7f9cc4',sunI:1.7,amb:'#56708f',gnd:'#1a1a1c',ambI:.95,sc:'#22405a',den:.0085}
 ].map(k=>{for(const c of['zen','hor','sun','amb','gnd','sc'])k[c]=col(k[c]);return k});
 
-const FAR=150;
+const FAR=150,TMP=new THREE.Color();
 export class Atmosphere{
-  constructor(scene){this.scene=scene;this.hour=16.6;this.day=1;this.time=0;this.rain=0;this.rainTarget=0;this.weatherT=90;this.inFahl=0;
+  constructor(scene){this.scene=scene;this.hour=16.6;this.day=1;this.time=0;this.rain=0;this.rainTarget=0;this.weatherT=90;this.inFahl=0;this.w=[0,0,0];this.zone=null;this.nightF=0;
     scene.fog=new THREE.FogExp2(0x888888,.01);
     this.sun=new THREE.DirectionalLight(0xffffff,2);this.sun.castShadow=true;const s=this.sun.shadow;s.mapSize.set(2048,2048);s.camera.near=1;s.camera.far=260;s.bias=-.0004;s.normalBias=.04;s.radius=2;this.far=new THREE.DirectionalLight(0,1);this.far.castShadow=true;{const f=this.far.shadow,c=f.camera;f.mapSize.set(2048,2048);f.autoUpdate=false;f.needsUpdate=true;f.bias=-.0008;f.normalBias=.35;f.radius=1.6;c.near=1;c.far=520;c.left=c.bottom=-FAR;c.right=c.top=FAR;c.updateProjectionMatrix()}this.farT=0;this.farP=V(1e9,0,0);this.setShadowRange(48);
     this.hemi=new THREE.HemisphereLight(0xffffff,0x444444,1);scene.add(this.sun,this.sun.target,this.far,this.far.target,this.hemi);
@@ -124,21 +124,27 @@ export class Atmosphere{
     this.sunDir.set(Math.cos(sa)*.9,Math.max(Math.sin(sa)*.62,-.1)+.06,-.52).normalize();
     const md=V(-.42,.42,-.8).normalize();this.u.moonDir.value.copy(md);
     const ld=isDay?this.sunDir:md,sw=isDay?smooth(5.4,6.4,h)*(1-smooth(19.3,20.2,h)):Math.max(smooth(20.2,21.2,h),h<6?1-smooth(4.6,5.4,h):0);
-    this.lightDir.copy(ld);
+    this.lightDir.copy(ld);const W=this.w,Z=this.zone;{const t=this.landAt?.(cam.position.x,cam.position.z);if(t)for(let i=0;i<3;i++)W[i]=damp(W[i],Z?0:t[i],1.1,dt)}
     const dim=(1-.55*R)*(1-.6*F);
     this.sun.color.copy(mix('sun'));this.sun.intensity=n('sunI')*(.08+.92*sw)*dim*1.25;
     this.hemi.color.copy(mix('amb')).lerp(new THREE.Color(.42,.6,.58),F*.6);this.hemi.groundColor.copy(mix('gnd'));this.hemi.intensity=n('ambI')*(1-.15*R)*3.7;
     const fogC=mix('hor').multiplyScalar(lerp(.82,.6,R)),sc=mix('sc').multiplyScalar(sw*(1-.75*R));
     this.u.zen.value.copy(mix('zen')).multiplyScalar(1-.35*R);this.u.hor.value.copy(mix('hor')).multiplyScalar(1-.3*R);this.u.night.value=this.nightF;this.u.cover.value=damp(this.u.cover.value,lerp(.50,.85,R),.3,dt);
+    // Stimmung der äußeren Lande
+    let den=n('den')*(.8+1.2*R);if(W[0]+W[1]+W[2]>.01){const T=(c,h,a)=>{const l=c.r*.3+c.g*.55+c.b*.15;return c.lerp(TMP.setRGB(h[0]*l,h[1]*l,h[2]*l),a)};
+      for(const[i,fog,zen,sun,s0,am]of[[0,[.95,1.06,.76],[.97,1.05,.86],[1.05,1.02,.80],.88,1],[1,[1.02,1.10,1.26],[.90,1.04,1.30],[1.0,1.02,1.12],1.0,1.06],[2,[1.25,.74,.55],[1.1,.70,.62],[1.25,.86,.62],.62,.80]]){const w=W[i];if(w<.01)continue;T(fogC,fog,w*.8);T(this.u.hor.value,fog,w*.8);T(this.u.zen.value,zen,w*.8);T(this.sun.color,sun,w*.7);T(this.hemi.color,fog,w*.5);this.sun.intensity*=lerp(1,s0,w);this.hemi.intensity*=lerp(1,am,w);if(i===2)fogC.multiplyScalar(lerp(1,.62,w)),this.u.hor.value.multiplyScalar(lerp(1,.62,w)),this.hemi.groundColor.lerp(TMP.setRGB(.42,.13,.05),w*.7)}
+      den*=1+W[0]*.55+W[1]*(.1+1.1*R)+W[2]*.45;this.u.cover.value=lerp(this.u.cover.value,.78,W[2]*.02)}
+    if(Z){this.sun.intensity=0;sc.setRGB(0,0,0);fogC.set(Z.fog);den=Z.den;this.u.hor.value.set(Z.fog).multiplyScalar(1.6);this.u.zen.value.set(Z.fog);this.hemi.color.set(Z.amb);this.hemi.groundColor.set(Z.gnd||Z.amb);this.hemi.intensity=Z.ambI}
+    this.dome.visible=!Z;this.sun.shadow.autoUpdate=!Z;if(Z)for(const l of[this.sun,this.far])if(!l.shadow.map)l.shadow.needsUpdate=true; // ohne Schattenbild könnte die Grafikkarte nichts zeichnen
     const day=1-this.nightF;
-    A[0]=ld.x;A[1]=ld.y;A[2]=ld.z;A[3]=this.time;A[4]=fogC.r;A[5]=fogC.g;A[6]=fogC.b;A[7]=n('den')*(.8+1.2*R);
+    A[0]=ld.x;A[1]=ld.y;A[2]=ld.z;A[3]=this.time;A[4]=fogC.r;A[5]=fogC.g;A[6]=fogC.b;A[7]=den;
     A[8]=sc.r;A[9]=sc.g;A[10]=sc.b;A[11]=.028;A[12]=lerp(.035,.15,day);A[13]=lerp(.085,.225,day);A[14]=lerp(.09,.21,day);
     A[16]=cam.position.x;A[17]=cam.position.y;A[18]=cam.position.z;A[19]=.075;
-    const gust=.7+.3*Math.sin(this.time*.31)+.25*Math.sin(this.time*.83+1);A[20]=gust*(1+R);A[21]=.35*gust*(1+R);A[22]=R;A[23]=this.nightF;
+    const gust=.7+.3*Math.sin(this.time*.31)+.25*Math.sin(this.time*.83+1);A[20]=gust*(1+R);A[21]=.35*gust*(1+R);if(Z)A[20]=A[21]=0;A[22]=Z?0:R*(1-W[1]);A[35]=Z?Z.motes||0:W[1]>.5?1+R:W[2]>.5?-1:0;A[23]=this.nightF;
     A[24]=focus.x;A[25]=focus.y;A[26]=focus.z;const z=this.u.zen.value,o=this.u.hor.value;A[28]=z.r;A[29]=z.g;A[30]=z.b;A[31]=.85;A[32]=o.r;A[33]=o.g;A[34]=o.b;
     // Schattenkamera rastet auf Texel ein, damit Schatten nicht flimmern
     const place=(L,range,dist,at)=>{const tx=range*2/L.shadow.mapSize.x;const p=at.clone(),q=new THREE.Matrix4().lookAt(ld,V(),V(0,1,0)),qi=q.clone().invert();p.applyMatrix4(qi);p.x=Math.round(p.x/tx)*tx;p.y=Math.round(p.y/tx)*tx;p.applyMatrix4(q);
     L.target.position.copy(p);L.position.copy(p).addScaledVector(ld,dist);L.target.updateMatrixWorld()};place(this.sun,this.range,130,focus);
     // Ferne Schatten ändern sich langsam und werden nur gelegentlich neu gezeichnet
-    this.farT-=dt;if(this.farT<0||!this.farD||this.farP.distanceToSquared(cam.position)>144||this.farD.dot(ld)<.9998){this.farT=1.5;this.farP.copy(cam.position);(this.farD??=V()).copy(ld);place(this.far,FAR,260,cam.position);this.far.shadow.needsUpdate=true}this.dome.position.copy(cam.position)}
+    this.farT-=dt;if(this.farT<0||!this.farD||this.farP.distanceToSquared(cam.position)>144||this.farD.dot(ld)<.9998){this.farT=1.5;if(Z)return;this.farP.copy(cam.position);(this.farD??=V()).copy(ld);place(this.far,FAR,260,cam.position);this.far.shadow.needsUpdate=true}this.dome.position.copy(cam.position)}
 }

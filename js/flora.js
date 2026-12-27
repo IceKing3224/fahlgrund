@@ -1,7 +1,7 @@
 // Bewuchs, Felsen und sammelbare Vorkommen
 import * as THREE from 'three';
 import {clamp,lerp,smooth,rng,V,tex,patch,triMat,mergeGeos,tube,paint,noise3,fbm2} from './core.js';
-import {SIZE,WATER,LAKE,PLACES} from './terrain.js';
+import {SIZE,WATER,LAVA,LAKE,PLACES,LANDS} from './terrain.js';
 const M4=new THREE.Matrix4(),Q=new THREE.Quaternion(),E=new THREE.Euler(),P=V(),S=V();
 /** Windbewegung über das Attribut "sway". */
 export function windy(m,amt=1){return patch(m,'wind'+amt,s=>{s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute float sway;uniform vec4 uAtmo[9];').replace('#include <begin_vertex>',`#include <begin_vertex>
@@ -54,10 +54,26 @@ function flax(){const L=[],R=rng(8);for(let i=0;i<11;i++){const a=R()*6.28,d=R()
 function bush(){const L=[],R=rng(15),B=[];for(let i=0;i<13;i++){const a=R()*6.28,e=.2+R()*.9,d=V(Math.cos(a)*Math.cos(e),Math.sin(e),Math.sin(a)*Math.cos(e));card(L,V(0,.05,0).addScaledVector(d,.12),d,V(R()-.5,1,R()-.5).normalize(),.95+R()*.35,.95,.15,.55+R()*.5,.03)}
   for(let i=0;i<26;i++){const a=R()*6.28,e=.15+R()*1.1,r=.6+R()*.28,b=new THREE.IcosahedronGeometry(.034,1);b.translate(Math.cos(a)*Math.cos(e)*r,.1+Math.sin(e)*r,Math.sin(a)*Math.cos(e)*r);B.push(paint(b,.55,.02,.05))}
   return{leaf:mergeGeos(L),wood:sway(mergeGeos(B),()=>.05)}}
+function reed(){const L=[],R=rng(31);for(let i=0;i<15;i++){const a=R()*6.28,d=R()*.3,x=Math.cos(a)*d,z=Math.sin(a)*d,h=1.1+R()*.9,lx=(R()-.5)*.4,lz=(R()-.5)*.4;L.push(paint(tube([V(x,0,z),V(x+lx*.3,h*.55,z+lz*.3),V(x+lx,h,z+lz)],u=>.012*(1.2-u*.8),4),.17,.19,.07));if(i%2===0){const c=new THREE.CapsuleGeometry(.028,.16,3,8);c.translate(x+lx*.82,h*.86,z+lz*.82);L.push(paint(c,.13,.06,.03))}}return sway(mergeGeos(L),(x,y)=>y*y*.05)}
+function flower(petal,heart,n,h){const L=[],R=rng(n*7);for(let f=0;f<3;f++){const a=f*2.1+R(),d=f?.16+R()*.08:0,x=Math.cos(a)*d,z=Math.sin(a)*d,H=h*(1-.25*f*R());L.push(paint(tube([V(x,0,z),V(x*1.2,H*.6,z*1.2),V(x*1.35,H,z*1.35)],.011,5),.10,.16,.08));for(let i=0;i<n;i++){const p=new THREE.SphereGeometry(.06,8,6);p.scale(.42,.16,1.15);p.translate(0,0,.062);p.rotateX(-.62);p.rotateY(i/n*6.283);p.translate(x*1.35,H,z*1.35);L.push(paint(p,...petal))}const c=new THREE.IcosahedronGeometry(.024,1);c.translate(x*1.35,H+.02,z*1.35);L.push(paint(c,...heart));for(let i=0;i<3;i++){const g=i*2.1+R(),q=new THREE.SphereGeometry(.07,8,5);q.scale(.5,.1,1.3);q.translate(0,0,.08);q.rotateY(g);q.translate(x,.03,z);L.push(paint(q,.07,.12,.05))}}return mergeGeos(L)}
+function shards(seed,n,thin){const L=[],R=rng(seed);for(let i=0;i<n;i++){const h=(i?.4+R()*.7:1.25)*(thin?1:.85),r=h*(thin?.13:.24),g=new THREE.CylinderGeometry(r*.55,r,h,thin?6:5,1),t=new THREE.ConeGeometry(r*.55,h*.38,thin?6:5);t.translate(0,h*.69,0);const m=mergeGeos([g.toNonIndexed(),t.toNonIndexed()]);m.translate(0,h*.42,0);m.rotateZ(i?.25+R()*.55:.06);m.rotateY(i*2.4+R());m.translate(Math.cos(i*2.4)*(i?.16:0),0,-Math.sin(i*2.4)*(i?.16:0));m.computeVertexNormals();L.push(m)}return mergeGeos(L)}
 function stick(){return mergeGeos([tube([V(-.55,.04,0),V(-.1,.06,.05),V(.3,.05,-.02),V(.6,.07,.06)],t=>.034*(1-t*.5),6),tube([V(.05,.06,.03),V(.2,.09,.2),V(.32,.07,.34)],t=>.02*(1-t*.6),5)])}
 
 // Definition der Vorkommen: Werkzeug, Trefferpunkte, Ertrag
+/** pow: nötige Güte von Axt oder Picke, fx: Farbe der Splitter. */
 export const NODE={
+ alder:{name:'Moorerle',tool:'axe',pow:2,hp:6,yield:{bogwood:4},per:{bogwood:1},tree:1},
+ pine:{name:'Firntanne',tool:'axe',pow:3,hp:7,yield:{frostwood:4,resin:1},per:{frostwood:1},tree:1},
+ char:{name:'Kohlbaum',tool:'axe',pow:4,hp:7,yield:{emberwood:4},per:{emberwood:1},tree:1},
+ bogore:{name:'Sumpferz',tool:'pick',pow:2,hp:7,yield:{stone:1,bronze:3},per:{bronze:1}},
+ frostore:{name:'Firnerz',tool:'pick',pow:3,hp:8,yield:{stone:1,firn:3},per:{firn:1}},
+ crystal:{name:'Frostkristall',tool:'pick',pow:3,hp:5,yield:{crystal:2},per:{}},
+ glutore:{name:'Gluterz',tool:'pick',pow:4,hp:9,yield:{stone:1,glut:3},per:{glut:1}},
+ obsid:{name:'Obsidian',tool:'pick',pow:4,hp:6,yield:{obsidian:3},per:{}},
+ reed:{name:'Rohrkolben',hand:1,yield:{reed:2}},
+ lotus:{name:'Sumpfblüte',hand:1,yield:{lotus:1}},
+ frostfl:{name:'Eisblume',hand:1,yield:{frostfl:1}},
+ ashlily:{name:'Aschenlilie',hand:1,yield:{ashlily:1}},
  fir:{name:'Schwarztanne',tool:'axe',hp:5,yield:{wood:4,resin:1},per:{wood:1},tree:1},
  dead:{name:'Totholz',tool:'axe',hp:3,yield:{wood:3},per:{wood:1},tree:1},
  oak:{name:'Rosteiche',tool:'axe',hp:6,yield:{wood:6},per:{wood:1},tree:1},
@@ -68,11 +84,20 @@ export const NODE={
  shroom:{name:'Fahlpilz',hand:1,yield:{shroom:2}},
  stick:{name:'Ast',hand:1,yield:{wood:1}},
  pebble:{name:'Loser Stein',hand:1,yield:{stone:1}}};
+const SOLID=new Set(['rock','ore','bogore','frostore','glutore','crystal','obsid']);
 export class Flora{
   constructor(ter,group,q){this.ter=ter;this.group=group;this.nodes=[];this.cell=new Map();this.types={};this.deco=[];
     const bark=windy(triMat({map:'bark',scale:.55,vertexColors:false,color:0xc9c2ba})),bark2=windy(triMat({map:'bark',scale:.7,color:0xe2ddd6})),firM=leafMat('fir',{color:0xfff0c4}),oakM=leafMat('leaves',{color:0xe8dcc8}),fernM=leafMat('fern',{color:0xb9b48f}),bushM=leafMat('leaves',{color:0x7f9a72});
     const rockM=triMat({map:'rock',scale:.42,world:true,moss:.75,color:0xd8d4cc}),oreM=triMat({map:'rock',scale:.5,world:true,color:0xb49a8c,metalness:.25,roughness:.6});
     patch(oreM,'ore',s=>{s.fragmentShader=s.fragmentShader.replace('#include <emissivemap_fragment>','{float v=smoothstep(.035,.0,abs(aN(vTP.xy*3.1+vTP.z*2.)-.5)*(.5+aN(vTP.zy*5.)));totalEmissiveRadiance+=vec3(.75,.2,.05)*v*.5;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.5,.2,.1),v*.8);}')});
+    /** Erzfels mit leuchtenden Adern. */
+    const veined=(col,vein,glow,o={})=>{const m=triMat({map:'rock',scale:.5,world:true,color:col,metalness:.25,roughness:.55,...o}),c=new THREE.Color(...vein),e=new THREE.Color(...glow);return patch(m,'ader'+col,s=>{s.fragmentShader=s.fragmentShader.replace('#include <emissivemap_fragment>',`{float v=smoothstep(.05,.0,abs(aN(vTP.xy*2.7+vTP.z*2.)-.5)*(.5+aN(vTP.zy*4.)));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(${c.r.toFixed(3)},${c.g.toFixed(3)},${c.b.toFixed(3)}),v*.85);totalEmissiveRadiance+=vec3(${e.r.toFixed(3)},${e.g.toFixed(3)},${e.b.toFixed(3)})*v;}`)})};
+    const bogM=veined(0x8f8a70,[.45,.30,.08],[.10,.16,.03]),firnM=veined(0xb8c4d0,[.55,.75,.95],[.10,.35,.60]),glutM=veined(0x5c4c48,[.9,.25,.04],[2.6,.55,.06]);
+    const snowR=triMat({map:'rock',scale:.42,world:true,moss:1.25,color:0xd2dae2}),ashR=triMat({map:'rock',scale:.42,world:true,color:0x6a5e5a});snowR.userData.tri.tM={value:tex.snow};
+    const iceM=new THREE.MeshStandardMaterial({color:0x9cc8e0,roughness:.08,metalness:.1,emissive:0x2a6a90,emissiveIntensity:.55,flatShading:true}),obsM=new THREE.MeshStandardMaterial({color:0x17141c,roughness:.10,metalness:.35,flatShading:true});
+    const snowy=(m,k)=>patch(m,'schnee',s=>{s.fragmentShader=s.fragmentShader.replace('#include <alphatest_fragment>',`{float n=aN(vFogW.xz*1.9+vFogW.y*1.3)*.6+aN(vFogW.xz*6.)*.4;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.60,.66,.73),smoothstep(${k},${(k+.25).toFixed(2)},n+vColor.r*.18));}\n#include <alphatest_fragment>`)});
+    const pineM=snowy(leafMat('fir',{color:0xc8d8d0}),.42),alderM=leafMat('leaves2',{color:0xa8ac78});
+    const charM=patch(windy(triMat({map:'bark',scale:.7,color:0x4a403c})),'glutholz',s=>{s.fragmentShader=s.fragmentShader.replace('#include <emissivemap_fragment>','{float v=smoothstep(.045,.0,abs(aN(vTP.xy*2.2+vTP.z*1.7)-.5)*(.5+aN(vTP.zy*3.)))*smoothstep(3.6,.2,vTP.y);totalEmissiveRadiance+=vec3(2.4,.45,.05)*v*(.7+.3*sin(uAtmo[0].w+vTP.y*3.));}')});
     const vcM=windy(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.7})),glowM=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.5});patch(glowM,'glow',s=>{s.fragmentShader=s.fragmentShader.replace('#include <emissivemap_fragment>','totalEmissiveRadiance+=vColor.rgb*vColor.rgb*(.25+.55*uAtmo[5].w);')});
     this.mats={bark,bark2,rockM,firM,oakM};
     const T=(k,parts,near,far,parts2,cs=true)=>this.types[k]={near,far,lods:[parts,parts2].filter(Boolean).map((ps,l)=>ps.map(([g,m])=>({g,m,l,cs})))};
@@ -82,28 +107,45 @@ export class Flora{
     tr('oak0',l=>branchy(31,{H:6.5,r:.42,gnarl:.45,lift:.03,lv:l?1:2,kids:[7,4],lean:.6,leaf:2.5,lod:l}),bark,oakM);tr('oak1',l=>branchy(77,{H:7.8,r:.46,gnarl:.36,lift:.05,lv:l?1:2,kids:[8,4],lean:.4,leaf:2.7,lod:l}),bark,oakM);
     for(let i=0;i<3;i++)T('rock'+i,[[rockGeo(100+i,3),rockM]],70,260,[[rockGeo(100+i,1),rockM]]);T('ore0',[[rockGeo(140,3,.9),oreM]],120,0);
     const b=bush();T('bush0',[[b.leaf,bushM],[b.wood,vcM]],90,0);T('flax0',[[flax(),vcM]],70,0);T('shroom0',[[shroom(),glowM]],90,0);T('stick0',[[stick(),triMat({map:'bark',scale:1.5})]],55,0,null);T('pebble0',[[rockGeo(120,1,.7),rockM]],55,0);
+    tr('alder0',l=>branchy(52,{H:5.8,r:.40,gnarl:.62,lift:-.01,lv:l?1:2,kids:[8,4],lean:.9,leaf:2.1,lod:l}),bark2,alderM);tr('alder1',l=>branchy(91,{H:7.0,r:.44,gnarl:.5,lift:.0,lv:l?1:2,kids:[8,4],lean:.7,leaf:2.3,lod:l}),bark2,alderM);
+    tr('pine0',l=>firTree(63,l),bark,pineM);tr('pine1',l=>firTree(84,l),bark,pineM);
+    tr('char0',l=>branchy(23,{H:6.8,r:.34,gnarl:.40,lift:.05,lv:l?1:3,kids:[5,3],lean:.5,lod:l}),charM);tr('char1',l=>branchy(38,{H:4.6,r:.40,gnarl:.6,lift:.0,lv:l?1:3,kids:[4,3],lean:1.0,lod:l}),charM);
+    for(let i=0;i<3;i++){T('rock'+(3+i),[[rockGeo(100+i,3),snowR]],70,260,[[rockGeo(100+i,1),snowR]]);T('rock'+(6+i),[[rockGeo(100+i,3,.95),ashR]],70,260,[[rockGeo(100+i,1,.95),ashR]])}
+    T('bogore0',[[rockGeo(150,3,.8),bogM]],120,0);T('frostore0',[[rockGeo(151,3,.95),firnM]],130,0);T('glutore0',[[rockGeo(152,3,.95),glutM]],130,0);T('crystal0',[[shards(5,6,1),iceM]],130,0);T('obsid0',[[shards(9,5,0),obsM]],120,0);
+    T('reed0',[[reed(),vcM]],80,0);const fl=(k,p,h,n,e)=>{const m=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.6,side:THREE.DoubleSide});patch(m,'bluete'+k,s=>{s.fragmentShader=s.fragmentShader.replace('#include <emissivemap_fragment>',`totalEmissiveRadiance+=vColor.rgb*vColor.rgb*${e.toFixed(2)};`)});T(k+'0',[[flower(p,h,n,.42),m]],80,0)};
+    fl('lotus',[.62,.20,.70],[1.2,.9,.2],7,.9);fl('frostfl',[.45,.75,1.0],[.9,1,1],6,.8);fl('ashlily',[1.0,.28,.06],[1.4,.9,.2],5,1.4);
     T('fern0',[[crossCards(7,.42,.95,.75,4),fernM]],52,0,null,false);
     for(const k in this.types){const t=this.types[k];t.items=[];t.mesh=t.lods.map((ps,l)=>ps.map(p=>{const cap=k.startsWith('fern')?700:l?1600:k[0]==='f'||k[0]==='d'||k[0]==='o'?260:260;const m=new THREE.InstancedMesh(p.g,p.m,cap);m.count=0;m.frustumCulled=false;m.castShadow=p.cs;m.receiveShadow=true;if(l){m.nm=0;m.nf=0;m.onBeforeShadow=(r,o,c,s)=>{o.count=s.right>100?o.nf:0};m.onAfterShadow=(r,o)=>{o.count=o.nm}}else if(t.lods[1])m.onBeforeShadow=(r,o,c,s)=>{o.nm=o.count;if(s.right>100)o.count=0},m.onAfterShadow=(r,o)=>{o.count=o.nm};group.add(m);return m}))}
     this.scatter();this.last=V(1e9,0,0);this.dirty=true}
-  add(kind,v,x,z,s,rot,sink=0,extra={}){const n={id:this.nodes.length,kind,type:kind+v,x,z,y:this.ter.h(x,z)-sink,s,rot,alive:true,hp:NODE[kind]?.hp||1,shake:0,regrow:0,...extra};n.r=(this.types[n.type].r||0)*s||((kind==='rock'||kind==='ore')?s*.85:0);
+  add(kind,v,x,z,s,rot,sink=0,extra={}){const n={id:this.nodes.length,kind,type:kind+v,x,z,y:this.ter.h(x,z)-sink,s,rot,alive:true,hp:NODE[kind]?.hp||1,shake:0,regrow:0,...extra};n.r=(this.types[n.type].r||0)*s||(SOLID.has(kind)?s*(kind==='crystal'||kind==='obsid'?.35:.85):0);
     E.set(extra.tx||0,rot,extra.tz||0);n.m=new THREE.Matrix4().compose(P.set(x,n.y,z),Q.setFromEuler(E),S.set(s,s*(extra.sy||1),s));this.types[n.type].items.push(n);if(NODE[kind]){this.nodes.push(n);const k=(x>>3)+','+(z>>3);if(!this.cell.has(k))this.cell.set(k,[]);this.cell.get(k).push(n)}return n}
   near(x,z,r,f){const a=(x-r)>>3,b=(x+r)>>3,c=(z-r)>>3,d=(z+r)>>3;for(let i=a;i<=b;i++)for(let j=c;j<=d;j++){const l=this.cell.get(i+','+j);if(l)for(const n of l)if(n.alive)f(n)}}
   scatter(){const R=rng(42),t=this.ter,H=SIZE/2-12;
-    const free=(x,z,m)=>{for(const k in PLACES){const p=PLACES[k];if(Math.hypot(x-p.x,z-p.z)<p.r*m)return false}return true};
+    const free=(x,z,m)=>{for(const k in PLACES){const p=PLACES[k];if(Math.abs(x-p.x)<p.r*m&&Math.hypot(x-p.x,z-p.z)<p.r*m)return false}for(const k in LANDS){const p=LANDS[k].pass;for(let i=1;i<p.length;i++){const[ax,az]=p[i-1],[bx,bz]=p[i],dx=bx-ax,dz=bz-az,q=clamp(((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz));if(Math.hypot(x-ax-dx*q,z-az-dz*q)<4.5*m)return false}}return true};
     // Bäume
-    for(let x=-H;x<H;x+=5.2)for(let z=-H;z<H;z+=5.2){const px=x+R()*4.6,pz=z+R()*4.6,h=t.h(px,pz),sl=t.slope(px,pz),f=t.mask(px,pz,1),d=t.mask(px,pz,2),r=R(),k=R(),a=R()*6.28;if(sl>.26||d>.35||!free(px,pz,1.05)||t.inLake(px,pz)||h>66)continue;
+    for(let x=-H;x<H;x+=5.2)for(let z=-H;z<H;z+=5.2){const px=x+R()*4.6,pz=z+R()*4.6,h=t.h(px,pz),r=R(),k=R(),a=R()*6.28;if(h>78||r>.7)continue;const b=t.bio(px,pz);if(b==='wald'&&h>66)continue;const sl=t.slope(px,pz),f=t.mask(px,pz,1),d=t.mask(px,pz,2);if(sl>.26||d>.35||!free(px,pz,1.05)||t.inLake(px,pz))continue;
+      if(b==='moor'){if(h>WATER+.12&&r<.10+f*.30)this.add('alder',(k*2)|0,px,pz,.62+R()*.6,a,.15);continue}
+      if(b==='frost'){if(t.mask(px,pz,3)<.3&&r<.05+f*.42)this.add('pine',(k*2)|0,px,pz,.55+R()*.62,a,.15);continue}
+      if(b==='glut'){if(h>LAVA+1.5&&r<.05+f*.12)this.add('char',(k*2)|0,px,pz,.75+R()*.6,a,.1);continue}
       const lake=Math.hypot(px-LAKE.x,pz-LAKE.z)<92;if(lake&&h<WATER+.6)continue;
       if(h<11){if(r<.15)this.add('dead',k*2|0,px,pz,.75+k*.7,a,.1);continue}
       const p=.035+f*.62;if(r<p){if(k<.70)this.add('fir',(R()*3)|0,px,pz,.62+R()*.62,a,.15);else if(k<.86)this.add('oak',(R()*2)|0,px,pz,.75+R()*.5,a,.15);else this.add('dead',(R()*2)|0,px,pz,.8+R()*.5,a,.1)}}
-    const many=(n,fn)=>{for(let i=0;i<n;i++){const x=(R()*2-1)*H,z=(R()*2-1)*H;fn(x,z,t.h(x,z),t.slope(x,z),R)}};
-    many(900,(x,z,h,sl)=>{if(!free(x,z,1)||t.mask(x,z,2)>.6||h>75)return;const s=R()<.18?1.6+R()*2.4:.5+R()*.9;this.add('rock',(R()*3)|0,x,z,s,R()*6.28,s*.28,{sy:.7+R()*.7,tx:(R()-.5)*.5,tz:(R()-.5)*.5})});
-    many(1100,(x,z,h,sl)=>{if(h>13||sl>.25||!free(x,z,.8)||R()<.75)return;this.add('ore',0,x,z,.7+R()*.6,R()*6.28,.2)});
-    many(900,(x,z,h,sl)=>{if(h<13||h>50||sl>.2||t.mask(x,z,2)>.3||!free(x,z,.9)||t.inLake(x,z)||R()<.45)return;this.add('bush',0,x,z,.8+R()*.45,R()*6.28)});
-    many(2600,(x,z,h,sl)=>{if(h<12||h>50||sl>.2||t.mask(x,z,0)<.55||t.inLake(x,z)||R()<.45)return;this.add('flax',0,x,z,.8+R()*.4,R()*6.28)});
-    many(2600,(x,z,h,sl)=>{if(h>10?t.mask(x,z,1)<.7||R()<.78:R()<.5)return;if(sl>.25||t.inLake(x,z))return;this.add('shroom',0,x,z,.8+R()*.9,R()*6.28)});
-    many(3200,(x,z,h,sl)=>{if(h>50||sl>.2||t.inLake(x,z)||t.mask(x,z,1)<R()*.8)return;this.add('stick',0,x,z,.8+R()*.4,R()*6.28)});
-    many(1800,(x,z,h,sl)=>{if(h>60||sl>.25||t.inLake(x,z)||R()<.4)return;this.add('pebble',0,x,z,.13+R()*.08,R()*6.28,.02)});
-    many(9000,(x,z,h,sl)=>{if(h<12||h>55||sl>.24||t.inLake(x,z)||t.mask(x,z,1)<.45||t.mask(x,z,2)>.3)return;this.add('fern',0,x,z,.7+R()*.75,R()*6.28)});
+    const many=(n,fn,land)=>{const L=LANDS[land],c=L?L.r+20:H,X=L?.x||0,Z=L?.z||0;for(let i=0;i<n;i++){const x=X+(R()*2-1)*c,z=Z+(R()*2-1)*c,b=t.bio(x,z);if(b!==(land||'wald')||!land&&t.h(x,z)>95)continue;fn(x,z,t.h(x,z),t.slope(x,z))}};
+    many(3700,(x,z,h,sl)=>{if(!free(x,z,1)||t.mask(x,z,2)>.6||h>75)return;const s=R()<.18?1.6+R()*2.4:.5+R()*.9;this.add('rock',(R()*3)|0,x,z,s,R()*6.28,s*.28,{sy:.7+R()*.7,tx:(R()-.5)*.5,tz:(R()-.5)*.5})});
+    many(4500,(x,z,h,sl)=>{if(h>13||sl>.25||!free(x,z,.8)||R()<.75)return;this.add('ore',0,x,z,.7+R()*.6,R()*6.28,.2)});
+    many(3700,(x,z,h,sl)=>{if(h<13||h>50||sl>.2||t.mask(x,z,2)>.3||!free(x,z,.9)||t.inLake(x,z)||R()<.45)return;this.add('bush',0,x,z,.8+R()*.45,R()*6.28)});
+    many(10700,(x,z,h,sl)=>{if(h<12||h>50||sl>.2||t.mask(x,z,0)<.55||t.inLake(x,z)||R()<.45)return;this.add('flax',0,x,z,.8+R()*.4,R()*6.28)});
+    many(10700,(x,z,h,sl)=>{if(h>10?t.mask(x,z,1)<.7||R()<.78:R()<.5)return;if(sl>.25||t.inLake(x,z))return;this.add('shroom',0,x,z,.8+R()*.9,R()*6.28)});
+    many(13000,(x,z,h,sl)=>{if(h>50||sl>.2||t.inLake(x,z)||t.mask(x,z,1)<R()*.8)return;this.add('stick',0,x,z,.8+R()*.4,R()*6.28)});
+    many(7400,(x,z,h,sl)=>{if(h>60||sl>.25||t.inLake(x,z)||R()<.4)return;this.add('pebble',0,x,z,.13+R()*.08,R()*6.28,.02)});
+    many(37000,(x,z,h,sl)=>{if(h<12||h>55||sl>.24||t.inLake(x,z)||t.mask(x,z,1)<.45||t.mask(x,z,2)>.3)return;this.add('fern',0,x,z,.7+R()*.75,R()*6.28)});
+    // Äußere Lande
+    const put=(land,n,kind,v,s0,s1,sink,ok)=>many(n,(x,z,h,sl)=>{if(!free(x,z,1)||!ok(h,sl,x,z))return;const s=s0+R()*(s1-s0);this.add(kind,(R()*v)|0,x,z,s,R()*6.28,sink*s)},land);
+    const dry=(h,sl)=>h>WATER+.15&&sl<.2,cold=(h,sl,x,z)=>h<76&&sl<.24&&t.mask(x,z,3)<.3,hot=(h,sl)=>h>LAVA+.8&&h<62&&sl<.24;
+    put('moor',900,'reed',1,.8,1.25,0,(h,sl)=>h>WATER-.45&&h<WATER+.7&&sl<.2);put('moor',240,'lotus',1,.9,1.3,0,dry);put('moor',230,'bogore',1,.7,1.3,.2,(h,sl)=>h>WATER-.5&&sl<.2);put('moor',120,'rock',3,.5,1.5,.25,dry);put('moor',1500,'fern',1,.8,1.5,0,dry);put('moor',200,'stick',1,.8,1.2,0,dry);
+    const vr=(land,n,o,ok)=>many(n,(x,z,h,sl)=>{if(!free(x,z,1)||!ok(h,sl,x,z))return;const s=R()<.2?1.6+R()*2.2:.5+R()*.9;this.add('rock',o+((R()*3)|0),x,z,s,R()*6.28,s*.28,{sy:.7+R()*.7,tx:(R()-.5)*.5,tz:(R()-.5)*.5})},land);
+    vr('frost',300,3,cold);put('frost',210,'frostore',1,.8,1.4,.2,cold);put('frost',150,'crystal',1,.8,1.6,.05,cold);put('frost',240,'frostfl',1,.9,1.3,0,cold);put('frost',220,'stick',1,.8,1.2,0,cold);
+    vr('glut',380,6,hot);put('glut',220,'glutore',1,.8,1.4,.2,hot);put('glut',190,'obsid',1,.9,1.7,.05,hot);put('glut',230,'ashlily',1,.9,1.3,0,hot);
     // Startgebiet: garantierte Grundstoffe
     for(let i=0;i<26;i++){const a=R()*6.28,d=17+R()*22;this.add(i%2?'stick':'pebble',0,20+Math.cos(a)*d,52+Math.sin(a)*d,i%2?1:.17,R()*6.28)}
     for(let i=0;i<8;i++){const a=R()*6.28,d=20+R()*16;this.add('flax',0,20+Math.cos(a)*d,52+Math.sin(a)*d,1,R()*6.28)}}

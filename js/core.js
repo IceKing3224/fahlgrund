@@ -63,7 +63,7 @@ export function triMat({map,scale=1,world=false,moss=0,bump=1,stretch=null,rim=0
       vec3 c=texture2D(tA,ux).rgb*w.x+texture2D(tA,uy).rgb*w.y+texture2D(tA,uz).rgb*w.z;
       vec2 a=(texture2D(tN,ux).xy*2.-1.)*w.x*uTri.y,b=(texture2D(tN,uy).xy*2.-1.)*w.y*uTri.y,d=(texture2D(tN,uz).xy*2.-1.)*w.z*uTri.y;
       triN=normalize(n0+vec3(b.x+d.x,a.y+d.y,a.x+b.y));
-      ${moss?`float mo=smoothstep(.35,.85,triN.y+c.g*.5-.2)*uTri.z;c=mix(c,texture2D(tM,uy*1.7).rgb*vec3(.8,.85,.6),mo);`:''}
+      ${moss?`float mo=smoothstep(.35,.85,triN.y+c.g*.5-.2)*min(uTri.z,1.);c=mix(c,texture2D(tM,uy*1.7).rgb*(uTri.z>1.?vec3(.72):vec3(.8,.85,.6)),mo);`:''}
       diffuseColor.rgb*=c;}`)
     .replace('#include <normal_fragment_maps>','normal=normalize(vTR*triN);\n#ifdef DOUBLE_SIDED\nnormal*=faceDirection;\n#endif')
     .replace('#include <opaque_fragment>',rim?'outgoingLight+=diffuseColor.rgb*uTri.w*pow(1.-saturate(dot(normal,normalize(vViewPosition))),3.)*(reflectedLight.indirectDiffuse/max(diffuseColor.rgb,vec3(.02)))*1.;\n#include <opaque_fragment>':'#include <opaque_fragment>')})}

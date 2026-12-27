@@ -8,8 +8,9 @@ import {Flora} from './flora.js';
 import {FX} from './fx.js';
 import {Sound} from './audio.js';
 import {Solids,Builder,buildPlaces,pieceModel,PIECES} from './build.js';
-import {renderIcons} from './items.js';
+import {renderIcons,RECIPES} from './items.js';
 import {Game} from './game.js';
+import {Zones} from './zones.js';
 import {Net,codeOf} from './net.js';
 import {UI} from './ui.js';
 import {buildHumanoid,DEFAULT_LOOK} from './humanoid.js';
@@ -22,11 +23,11 @@ async function boot(){
   const cv=$('#view');let r;try{r=new THREE.WebGLRenderer({canvas:cv,antialias:false,powerPreference:'high-performance'})}catch(e){$('#loadtxt').textContent='Dein Browser stellt kein WebGL 2 bereit. Bitte aktiviere die Hardwarebeschleunigung oder nutze einen aktuellen Browser.';return}
   r.shadowMap.enabled=true;r.shadowMap.type=THREE.PCFShadowMap;r.info.autoReset=false;
   prog(.05,'Moos, Rinde und Stein …');await loadTextures(f=>prog(.05+f*.35));await pause();
-  const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(settings.fov,1,.1,1800),atmo=new Atmosphere(scene),post=new Post(r);
+  const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(settings.fov,1,.1,2200),atmo=new Atmosphere(scene),post=new Post(r);
   prog(.45,'Berge heben sich …');await pause();const ter=new Terrain();scene.add(ter.group);prog(.58,'Wälder wachsen …');await pause();
   const fg=new THREE.Group();scene.add(fg);const flora=new Flora(ter,fg,{near:46,far:330});const sol=new Solids(ter,flora),build=new Builder(scene,ter,sol);prog(.68,'Mauern zerfallen …');await pause();const places=buildPlaces(scene,ter,sol);
-  let grass=null;const fx=new FX(scene),snd=new Sound();prog(.8,'Werkzeuge werden geschmiedet …');await pause();renderIcons(r,Object.fromEntries(Object.keys(PIECES).map(k=>['p_'+k,()=>pieceModel(k)])));
-  const g=new Game({scene,atmo,post,ter,flora,sol,build,places,fx,snd});const net=new Net(g);prog(.9,'Etwas rührt sich im Nebel …');await pause();
+  let grass=null;const fx=new FX(scene),zones=new Zones(ter,scene,sol,flora,places,fx),snd=new Sound();prog(.8,'Werkzeuge werden geschmiedet …');await pause();renderIcons(r,Object.fromEntries(Object.keys(PIECES).map(k=>['p_'+k,()=>pieceModel(k)])));
+  atmo.landAt=(x,z)=>x>700?null:[ter.land(x,z,0),ter.land(x,z,1),ter.land(x,z,2)];const g=new Game({scene,atmo,post,ter,flora,sol,build,places,fx,snd,zones});const net=new Net(g);prog(.9,'Etwas rührt sich im Nebel …');await pause();
   let look={...DEFAULT_LOOK,...(store.get(KEY)?.look||{})};g.setLook(look);
   // scale: innere Auflösung im Verhältnis zum Bildschirm, wird bei 'auto' laufend an die Leistung angepasst
   const Q={low:{scale:.7,ao:false,rays:false,sh:1024,fsh:1024,shr:26,grass:12000,gr:28,near:28,far:220,pr:1},mid:{scale:.75,ao:true,rays:true,steps:12,sh:2048,fsh:2048,shr:32,grass:42000,gr:44,near:40,far:330,pr:1.5},high:{scale:.9,ao:true,rays:true,steps:20,sh:4096,fsh:4096,shr:40,grass:90000,gr:58,near:60,far:460,pr:2}};let curQ=null;
@@ -51,9 +52,9 @@ async function boot(){
     unhost(){if(net.guest){ui.show('coop',false);ui.show('pause',false);save();net.leave(true);api.title();return}net.leave(true);ui.koop('Die Welt ist wieder nur für dich offen.')},
     async join(c){const code=codeOf(c);if(!code)return ui.koop('Der Code hat fünf Zeichen.');save();if(playing()){ui.show('pause',false);api.title();ui.openCoop('',code)}ui.koop('Verbinde …',true);try{const h=await net.join(code);net.wid=h.wid;const old=h.wid&&store.get(GAST+h.wid);ui.koop('');ui.show('coop',false);if(old?.look){look={...DEFAULT_LOOK,...old.look};api.enter(old)}else{want='join';api.editor();$('#ego').textContent='Beitreten'}}catch(e){ui.koop(e||'')}},
     async enter(old){snd.start();ui.fade.style.opacity=1;let w;try{w=await net.enter(look)}catch(e){ui.fade.style.opacity=0;api.title();ui.openCoop(e,net.code);return}
-      const s=old?{...old}:{neu:1,look};Object.assign(s,{day:w.day,hour:w.hour,gone:w.gone,frames:w.frames,pieces:w.pieces,opened:w.opened,flags:{...(old?.flags||{})},wid:net.wid});delete s.flags.ash;if(w.ash)s.flags.ash=1;guestWorld=true;ui.show('edit',false);g.setLook(look);g.start(s);for(const[id,l]of w.ps)net.g_pj({id,look:l});net.start();api.go();ui.say('Gemeinsame Welt','Die Glut brennt für euch alle.')},
+      const s=old?{...old}:{neu:1,look};Object.assign(s,{day:w.day,hour:w.hour,gone:w.gone,nn:w.nn,v:2,frames:w.frames,pieces:w.pieces,opened:w.opened,flags:{...(old?.flags||{})},wid:net.wid});delete s.flags.ash;if(w.ash)s.flags.ash=1;guestWorld=true;ui.show('edit',false);g.setLook(look);g.start(s);for(const[id,l]of w.ps)net.g_pj({id,look:l});net.start();api.go();ui.say('Gemeinsame Welt','Die Glut brennt für euch alle.')},
     revived(){if(g.state==='pause')return;g.state='play';lock()},
-    title(){want=null;net.leave(true);$('#ego').textContent='Erwachen';for(const b of g.beasts)scene.remove(b.g);g.beasts=[];g.state='menu';unlock();build.sel=null;ui.pieceBar();build.ghost(null);for(const k of['hud','edit','dead','pause'])ui.show(k,false);ui.show('menu');$('#mc small').textContent=saveObj?`${saveObj.look?.name||''}, Tag ${saveObj.day||1}`:'';ui.tc?.classList.add('hide');$('#mc').classList.toggle('hide',!saveObj);g.ch.visible=false},
+    title(){want=null;net.leave(true);$('#ego').textContent='Erwachen';for(const b of g.beasts)scene.remove(b.g);g.beasts=[];g.state='menu';g.zone=null;atmo.zone=null;zones.show(null);post.cold=post.heat=0;unlock();build.sel=null;ui.pieceBar();build.ghost(null);for(const k of['hud','edit','dead','pause'])ui.show(k,false);ui.show('menu');$('#mc small').textContent=saveObj?`${saveObj.look?.name||''}, Tag ${saveObj.day||1}`:'';ui.tc?.classList.add('hide');$('#mc').classList.toggle('hide',!saveObj);g.ch.visible=false},
     editor(){g.state='editor';ui.show('menu',false);ui.show('edit');g.ch.visible=true;ui.openEdit(look);snd.start();g.equipModel(null)},
     look(l,full,live){look=l;eb=full?2:Math.max(eb,1);api.live=live},
     editView(t){edit=t==='face'||t==='hair'?{d:1.05,y:1.66,x:.16}:{d:3.5,y:.98,x:.55}},
@@ -63,7 +64,7 @@ async function boot(){
     resume(){if(g.state==='ui'||g.state==='pause'){g.state='play';ui.pick=null;lock()}},
     panel(k){if(g.dead||!['play','ui'].includes(g.state))return;if(k==='pause'){api.pauseGame();return}const o=ui.openWin;if(o===k){if(k==='coop')return;ui.close();return}if(o)ui.show(o,false);snd.play('auf');g.state='ui';g.mouse.l=g.mouse.r=false;unlock();ui.show(k);if(k==='coop')ui.openCoop();if(k==='inv'){ui.drawInv();ui.desc(-1)}else if(k==='map')ui.drawMap()},
     pauseGame(){if(g.state!=='play'&&g.state!=='ui')return;for(const k of['coop','inv','map','help'])ui.show(k,false);g.state='pause';g.keys={};g.mouse.l=g.mouse.r=false;unlock();$('#pr').textContent='Weiterspielen';$('#pause h2').textContent=net.active?'Menü':'Pause';ui.pause.classList.remove('solo');for(const k of['ps','pt','pk','ph'])$('#'+k).classList.remove('hide');ui.show('pause');save()},
-    toggleBuild(){if(!g.playing)return;build.sel=build.sel?null:(api.lastP||'foundation');if(build.sel)g.mouse.l=false;ui.pieceBar();snd.play('ui')},
+    toggleBuild(){if(!g.playing)return;if(g.zone&&!build.sel){g.emit('msg','Hier unten kannst du nicht bauen.');return}build.sel=build.sel?null:(api.lastP||'foundation');if(build.sel)g.mouse.l=false;ui.pieceBar();snd.play('ui')},
     respawn(){g.respawnMe();g.state='play';lock()}};
   net.on('gone',t=>{const c=net.code;if(playing()&&guestWorld&&g.pos&&!g.dead)store.set(GAST+net.wid,g.saveChar());api.title();ui.openCoop(t,c)});
   const ui=new UI(g,api);apply();
@@ -94,14 +95,14 @@ async function boot(){
   function frame(now,fixed){const raw=(now-last)/1000;last=now;const dt=fixed||Math.min(.1,Math.max(.001,raw));tt+=dt;const co=net.active&&g.state==='pause',sim=g.state==='play'||g.state==='ui'||co;
     if(g.state!=='pause'||co){g.update(dt);if(sim||g.dead){fill.on=rim.on=false;places.ember.m.visible=true;for(const s of fx.src)if(s.owner==='ember')s.on=true;g.camera(dt,cam)}else scenes(dt,tt)}
     const f=sim||g.state==='pause'?V(g.pos.x,g.pos.y+1,g.pos.z).addScaledVector(V(-Math.sin(g.cy),0,-Math.cos(g.cy)),atmo.range*.45):g.state==='editor'?stage.clone():V(0,0,-1).applyQuaternion(cam.quaternion).multiplyScalar(26).add(cam.position);
-    const inn=clamp((A[15]+1-cam.position.y)/3)*(ter.inLake(cam.position.x,cam.position.z)?0:1);atmo.inFahl=damp(atmo.inFahl,inn,1.5,dt);post.fahl=atmo.inFahl;post.low=damp(post.low,g.dead?1:sim&&g.hp<25?.5:0,2,dt);
+    const inn=g.zone?0:clamp((A[15]+1-cam.position.y)/3)*(ter.inLake(cam.position.x,cam.position.z)?0:1);atmo.inFahl=damp(atmo.inFahl,inn,1.5,dt);post.fahl=atmo.inFahl;post.low=damp(post.low,g.dead?1:sim&&g.hp<25?.5:0,2,dt);
     if(g.state!=='pause'||co){atmo.update(dt,f,cam,sim);ter.updateWater(atmo,dt,post.last);fx.update(dt,cam,post.main.height)}
-    places.ember.m.rotation.y=tt*.5;places.ember.m.position.y=places.ember.y+Math.sin(tt*1.3)*.06;flora.update(sim?g.pos:cam.position);grass.u.pl.value.copy(sim||g.state==='editor'?g.ch.position:cam.position);
+    places.ember.m.rotation.y=tt*.5;places.ember.m.position.y=places.ember.y+Math.sin(tt*1.3)*.06;if(grass)grass.mesh.visible=!g.zone;flora.update(sim?g.pos:cam.position);grass.u.pl.value.copy(sim||g.state==='editor'?g.ch.position:cam.position);
     let fire=0;for(const s of fx.src)if(s.f&&s.on&&s.dd<12)fire=Math.max(fire,1-s.dd/12);const lk=ter.lakeDist?.(cam.position.x,cam.position.z)??99;snd.tick(dt,{wind:A[20],high:clamp((cam.position.y-30)/30),rain:atmo.rain,fire,water:clamp(1-lk/26),danger:g.combat>0&&sim&&!g.dead,fahl:atmo.inFahl>.5,night:atmo.nightF>.7,menu:!sim&&g.state!=='pause',bio:g.bio||'wald',cave:!!g.zone,boss:!!g.bossOn,lava:g.lavaNear||0,cam:{x:cam.position.x,z:cam.position.z,yaw:cam.rotation.y}});
     r.info.reset();post.render(scene,cam,atmo,dt,sim||g.state==='editor'?g.ch.position:null);if(sim)ui.tick();
     if(settings.fps&&raw<.5){fz.n++;fz.t+=raw;if(fz.t>.5){$('#fps').textContent=`${Math.round(fz.n/fz.t)} Bilder/s, Auflösung ${Math.round(post.q.scale*r.getPixelRatio()/(devicePixelRatio||1)*100)} %`;fz.n=fz.t=0}}
     if(!fixed&&settings.auto&&sim&&raw<.5)adapt(raw)}
   addEventListener('pointerdown',()=>snd.start(),{once:true});addEventListener('keydown',()=>snd.start(),{once:true});
-  api.title();const loop=t=>{if(!window.__stop)frame(t);requestAnimationFrame(loop)};window.__t={net,g,api,ui,frame,atmo,cam,r,post,settings,ter,fx,build,flora,places};
+  api.title();const loop=t=>{if(!window.__stop)frame(t);requestAnimationFrame(loop)};window.__t={rec:RECIPES,net,g,api,ui,frame,atmo,cam,r,post,settings,ter,fx,build,flora,places,zones};
   prog(.96,'Licht fällt ins Tal …');await pause();try{await r.compileAsync(scene,cam)}catch{}prog(1,'');requestAnimationFrame(loop);await pause();const ld=$('#load');if(ld){ld.style.opacity=0;setTimeout(()=>ld.remove(),1300)};const inv=codeOf(/^#[A-Za-z0-9]{5}$/.test(location.hash)?location.hash:'');if(inv)ui.openCoop('Du wurdest eingeladen. Drücke auf „Beitreten“.',inv);window.ready=1}
 boot().catch(e=>{console.error(e);$('#loadtxt').textContent='Beim Laden ist etwas schiefgegangen: '+e.message});
