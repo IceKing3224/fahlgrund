@@ -18,6 +18,7 @@ export const ITEMS={
  frostwood:{n:'Frostholz',d:'So kalt, dass es an den Fingern klebt.',t:4},firn:{n:'Firnerz',d:'Blaues Erz, das im Feuer nicht glüht, sondern raucht.',t:4},pelt:{n:'Winterpelz',d:'Dicht und weiß. Nichts wärmt besser.',t:4},crystal:{n:'Eiskristall',d:'Schmilzt nicht einmal in der Hand.',t:4},frostfl:{n:'Eisblume',d:'Kühlt Verbrennungen und erhitzte Haut.',t:4},
  // Glutöde
  emberwood:{n:'Glutholz',d:'In den Adern glimmt noch Feuer.',t:5},glut:{n:'Gluterz',d:'Bleibt heiß, auch nach Jahren.',t:5},obsidian:{n:'Obsidian',d:'Schwarzes Glas mit rasiermesserscharfen Kanten.',t:5},skin5:{n:'Salamanderhaut',d:'Feuerfest und geschmeidig.',t:5},ashlily:{n:'Aschenlilie',d:'Blüht nur, wo alles andere verbrannt ist.',t:5},
+ essenz:{n:'Fahlasche',d:'Grauer Staub, der gegen den Wind treibt. Nährt die Glut in der Kapelle.'},
  // Trophäen
  t_gruft:{n:'Siegel des Gruftfürsten',d:'Eisenschwarzes Siegel. Teil schwerer Eisenrüstung und der ersten Schmiede würdig.',tr:1},t_moor:{n:'Herz der Moormutter',d:'Es schlägt noch, sehr langsam.',tr:1},t_frost:{n:'Splitter der Firnkrone',d:'Ein Reif aus Eis, der nie taut.',tr:1},t_glut:{n:'Herz der Schmiede',d:'Ein Feuer, das niemandem mehr gehört.',tr:1},
  // Tränke
@@ -82,6 +83,7 @@ export function model(id){const m=mats(),g=G();const tm=/^(axe|pick|blade|bow)([
  case'scale':for(let i=0;i<6;i++)add(g,new THREE.SphereGeometry(.12,14,10),tint('metal',i%2?'#4c6a3c':'#5c7a44',{metalness:.2,roughness:.4}),(i%3-1)*.15,(i/3|0)*.13-.08,(i%2)*.03,.35,0,0,[.7,1,.22]);break;
  case'reed':for(let i=0;i<9;i++){const x=(i-4)*.035;add(g,tube([V(x*.5,-.3,0),V(x*1.3,.28,i%2*.04)],.009,5),gl(0x5a6a2c,0,0,{flatShading:false}));if(i%2)add(g,new THREE.CapsuleGeometry(.022,.10,3,8),m.lea,x*1.22,.22,i%2*.04)}break;
  case'lotus':flowerM(g,0xb060c8,0xf0d040);break;case'frostfl':flowerM(g,0x90c8f0,0xe0ffff);break;case'ashlily':flowerM(g,0xe04818,0xffc040);break;
+ case'essenz':for(let i=0;i<9;i++){const a=i*2.4,d=.05*Math.sqrt(i);add(g,new THREE.IcosahedronGeometry(.075-i*.004,0),gl(0x4a5854,0x3fa090,.25+i%3*.3),Math.cos(a)*d*1.5,-.06+(8-i)*.012,Math.sin(a)*d*1.5,i,i*2,0,[1,.7,1])}break;
  case't_gruft':add(g,new THREE.CylinderGeometry(.17,.17,.05,8),tint('metal','#50545c'),0,0,0,Math.PI/2);add(g,new THREE.TorusGeometry(.12,.016,6,24),m.iron,0,0,.03);add(g,new THREE.OctahedronGeometry(.06),gl(0x1c6a60,0x40d8c4,1.6),0,0,.03,0,0,0,[1,1.4,.6]);break;
  case't_moor':add(g,new THREE.SphereGeometry(.15,20,14),gl(0x3a4a1c,0x3a5a10,.7,{flatShading:false}),0,0,0,0,0,.4,[1,1.2,.85]);for(let i=0;i<5;i++)add(g,tube([V(0,.12,0),V(Math.cos(i*1.3)*.12,.22,Math.sin(i*1.3)*.1),V(Math.cos(i*1.3)*.2,.2+i*.03,Math.sin(i*1.3)*.14)],t=>.025*(1-t*.8),6),m.meat);break;
  case't_frost':add(g,new THREE.TorusGeometry(.15,.022,6,24),metal(4),0,-.1,0,Math.PI/2);for(let i=0;i<7;i++)add(g,new THREE.ConeGeometry(.028,.18+.08*(i%2),5),edge(4),Math.cos(i*.9)*.15,.02+.04*(i%2),Math.sin(i*.9)*.15);break;

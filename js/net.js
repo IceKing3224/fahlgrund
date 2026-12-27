@@ -7,11 +7,11 @@ import {V,clamp,damp,angDiff} from './core.js';
 import {NODE} from './flora.js';
 import {ITEMS,SETS,SLOTS,model,mount,stow,shift,cleanBox,stack} from './items.js';
 import {KINDS,FACTS,kindOf} from './foes.js';
-import {PIECES} from './build.js';
+import {PIECES,LIFE} from './build.js';
 import {ORIGINS} from './game.js';
 import {buildHumanoid,setGear,DEFAULT_LOOK,HAIRS,BEARDS,PAINTS,OUTFITS} from './humanoid.js';
 
-const VER=4,PRE='fahlgrund-koop-',ABC='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',MAX=4,HZ=15;
+const VER=5,PRE='fahlgrund-koop-',ABC='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',MAX=4,HZ=15;
 const ACTS=['swing','swing2','swing3','punch','chop','mine','gather','eat','build'],HOLD=['hammer',...Object.keys(ITEMS).filter(k=>ITEMS[k].hold)];
 const wx=x=>num(x,-640,4400);
 const cleanGear=q=>{const o={};if(q&&typeof q==='object')for(const k of SLOTS)if(Object.hasOwn(SETS,q[k]))o[k]=q[k];return o};
@@ -97,7 +97,7 @@ export class Net{
   tick(dt){if(!this.active)return;const g=this.g,now=performance.now();for(const a of this.av.values())a.update(dt);this.acc+=dt;if(this.acc<1/HZ)return;this.acc=Math.min(this.acc-1/HZ,1/HZ);this.n++;
     if(this.zz&&(g.dead||g.combat>0||Math.hypot(g.vel.x,g.vel.z)>1))this.zz=false;
     if(this.host){if(this.cons.size){const P=[[0,this.me()]];for(const a of this.av.values())if(!a.fresh)P.push([a.id,a.raw]);const m={n:this.n,p:P,t:[g.atmo.day,Math.round(g.atmo.hour*1e3)/1e3,r2(g.atmo.rainTarget)],z:this.zc||0};for(const[id,k]of this.cons)if(k.in){const a=this.av.get(id);if(this.n%2===0&&a)m.b=this.herd(a.pos);this.send(k,id,m)}}
-      const pl=[{asleep:this.zz,dead:g.dead},...this.av.values()];this.zc=pl.filter(a=>a.asleep).length;if(this.zc&&pl.every(a=>a.asleep||a.dead)){this.zz=false;for(const a of this.av.values())a.fl&=~32;this.all({k:'mo'});g.emit('sleep')}}
+      const pl=[{asleep:this.zz,dead:g.dead},...this.av.values()];this.zc=pl.filter(a=>a.asleep).length;if(this.zc&&pl.every(a=>a.asleep||a.dead)&&g.raidDue()){this.zz=false;for(const a of this.av.values())a.fl&=~32}else if(this.zc&&!g.raid&&pl.every(a=>a.asleep||a.dead)){this.zz=false;for(const a of this.av.values())a.fl&=~32;this.all({k:'mo'});g.emit('sleep')}}
     else{const k=this.cons.get(0);if(k)this.send(k,0,{n:this.n,p:this.me()})}
     for(const[id,k]of[...this.cons])if(now-k.last>(k.in||this.guest?14000:120000)){if(this.guest)return this.gone('lost');this.lost(id,k)}}
   fast(m,id,k){if(num(m.n,0,1e12)<=k.fn)return;k.fn=m.n;const g=this.g;if(this.host){const a=this.av.get(id);if(a&&Array.isArray(m.p)&&m.p.length<20){a.pose(m.p);a.raw=m.p}return}
@@ -170,6 +170,10 @@ export class Net{
   g_xb(m){const s=this.g.build.list.find(s=>s.id===m.i&&s.t==='chest');if(s){s.box=cleanBox(m.b);this.g.emit('inv')}}
   g_xr(m){if(!Object.hasOwn(ITEMS,m.id))return;stow(this.g.inv,m.id,num(m.n,1,60,1)|0);this.g.emit('inv');this.g.emit('msg','Die Truhe ist voll.')}
   g_xg(m){if(!Object.hasOwn(ITEMS,m.id))return;const r=stow(this.g.inv,m.id,num(m.n,1,60,1)|0,num(m.at,-1,99,-1)|0);if(r)this.to(0,{k:'xi',i:m.i,id:m.id,n:r,at:-1});this.g.emit('inv')}
+  // Überfälle und beschädigte Bauten
+  g_rd(m){if([1,2,3].includes(m.s))this.g.raidMsg(m.s)}
+  g_ph(m){const s=this.g.build.list.find(s=>s.id===m.i);if(s&&LIFE[s.t]){s.hp=num(m.h,1,LIFE[s.t],LIFE[s.t]);this.g.pieceHurt(s,!m.m)}}
+  h_fx(m,id){const s=this.g.build.list.find(s=>s.id===m.i),a=this.av.get(id);if(s&&a&&LIFE[s.t]&&Math.hypot(s.x-a.pos.x,s.z-a.pos.z)<6)this.g.mended(s)}
   // Truhen, Esche, Schlaf
   h_ch(m,id){this.chest(m.i,id)}
   chest(i,by){const c=this.g.places.chests.find(c=>c.id===i);if(!c||c.open)return;this.all({k:'co',i,by});this.g.openChest(c,by===this.id)}
@@ -187,7 +191,7 @@ export class Net{
   h_ml(m,id){const x=m.m;if(!x||!['rv','gi'].includes(x.k))return;const q={...x,by:id};if(m.to===0)this['g_'+x.k](q);else if(this.cons.get(m.to)?.in)this.to(m.to,q)}
   g_rv(m){this.g.revived(this.who(m.by))}
   gift(to,id,n){this.mail(to,{k:'gi',id,n})}
-  g_gi(m){const g=this.g;if(!Object.hasOwn(ITEMS,m.id))return;const n=num(m.n,1,60,1)|0,got=g.give(m.id,n);if(m.r){g.emit('msg',this.who(m.by)+' hat keinen Platz mehr.');return}g.emit('msg',`${this.who(m.by)} gibt dir ${got}× ${ITEMS[m.id].n}.`);if(got<n)this.mail(m.by,{k:'gi',id:m.id,n:n-got,r:1})}
+  g_gi(m){const g=this.g;if(!Object.hasOwn(ITEMS,m.id))return;const n=num(m.n,1,60,1)|0,got=g.give(m.id,n,false,true);if(m.r){g.emit('msg',this.who(m.by)+' hat keinen Platz mehr.');return}g.emit('msg',`${this.who(m.by)} gibt dir ${got}× ${ITEMS[m.id].n}.`);if(got<n)this.mail(m.by,{k:'gi',id:m.id,n:n-got,r:1})}
   chat(s){s=text(s,140);if(!s||!this.active)return;this.all({k:'c',s,by:this.id});this.emit('chat',this.g.look.name,s)}
   h_c(m,id){const s=text(m.s,140),k=this.cons.get(id),now=performance.now();if(!s||now-(k.ct||-1e9)<300)return;k.ct=now;this.all({k:'c',s,by:id},id);this.emit('chat',this.who(id),s)}
   g_c(m){const s=text(m.s,140);if(s)this.emit('chat',this.who(m.by),s)}

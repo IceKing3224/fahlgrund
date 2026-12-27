@@ -7,6 +7,8 @@ Düsteres 3D-Fantasy-Survival-Spiel im Browser, allein oder zu viert im Online-K
 ## Die Welt
 Vom Tal führen Wege ins Faulmoor, auf den Frostkamm und in die Glutöde. Jede Gegend hat eigene Tiere, Materialien und Gefahren.
 Fünf Höhlen und Dungeons mit Bossen: Wurzelhöhle, Gruft der Wächter, Versunkener Tempel, Eisschlund und Glutschmiede.
+
+Wer der Glut in der Kapelle die Trophäen der Bosse bringt, hält länger im Fahl durch. Nach der Toten Esche weicht der Fahl am Tag und steigt in der Nacht wieder. Nachts können Angreifer das eigene Haus überfallen und Wände einreißen; Dornenwälle halten sie auf, Holz bessert Schäden aus.
 Rüstungen gibt es in Stufen, leicht oder schwer. Drei Teile derselben Art geben einen Bonus.
 Im Kampf: linke Maustaste schlägt, rechte Maustaste blockt, im richtigen Moment geblockt ist es eine Parade.
 

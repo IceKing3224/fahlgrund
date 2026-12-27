@@ -16,7 +16,7 @@ export const QUESTS=[
  {t:'In den Fahl',d:'Steig ins Nebeltal im Norden hinab und brich dort Eisen. Bleib nicht zu lange im Fahl.',to:P('tree'),need:g=>[['Fahl betreten',f(g,'fahl'),1],['Eisenerz',n(g,'iron'),5]]},
  {t:'Klinge gegen die Nacht',d:'Schmiede an der Werkbank eine Eisenklinge.',need:g=>[['Eisenklinge',g.made.blade||0,1]]},
  {t:'Die Glut entfachen',d:'Nimm die Glut vom Altar der Kapelle und trage sie zur Toten Esche. Etwas hält dort Wache.',to:g=>f(g,'glut')?PLACES.tree:PLACES.chapel,need:g=>[['Glut aufgenommen',f(g,'glut')||f(g,'ash'),1],['Esche entfacht',f(g,'ash'),1]]},
- {t:'Feuer und Amboss',d:'Der Fahl weicht. Baue eine Schmiede und fertige Werkzeug aus Eisen.',need:g=>[['Schmiede',g.built.forge||0,1],['Eisenaxt',m(g,'axe2'),1],['Eisenpicke',m(g,'pick2'),1]]},
+ {t:'Feuer und Amboss',d:'Der Fahl weicht, doch nachts kehrt er zurück. Lagerfeuer halten ihn fern. Baue eine Schmiede und fertige Werkzeug aus Eisen.',need:g=>[['Schmiede',g.built.forge||0,1],['Eisenaxt',m(g,'axe2'),1],['Eisenpicke',m(g,'pick2'),1]]},
  {t:'Gerüstet',d:'Lege Kopf-, Brust- und Beinschutz an. Leichte Sätze machen leise, schwere halten mehr aus.',need:g=>[['Teile angelegt',Object.values(g.gear).filter(Boolean).length,3]]},
  {t:'Die Gruft der Wächter',d:'Unter dem Gräberfeld hält ein Fürst seine letzte Wache. Beende sie.',to:P('graves'),need:g=>[['Gruft betreten',f(g,'z_gruft'),1],['Gruftfürst besiegt',s(g,'b_gruft'),1]]},
  {t:'Der Weg nach Westen',d:'Ein Pass führt durch das Gebirge ins Faulmoor. Dort wächst härteres Holz.',to:over('moor'),need:g=>[['Faulmoor erreicht',f(g,'l_moor'),1],['Moorholz',n(g,'bogwood'),6],['Sumpferz',n(g,'bronze'),8]]},
@@ -29,12 +29,14 @@ export const QUESTS=[
  {t:'Die Glutöde',d:'Hinter dem Ostpass brennt die Erde. Schuppenrüstung oder Kühlsalbe schützen vor der Hitze.',to:over('glut'),need:g=>[['Glutöde erreicht',f(g,'l_glut'),1],['Gluterz',n(g,'glut'),10],['Obsidian',n(g,'obsidian'),4]]},
  {t:'Glutstahl',d:'Schmiede eine Waffe und ein Rüstungsteil, die dem Feuer standhalten.',need:g=>[['Waffe aus Glutstahl',m(g,'blade5','bow5','axe5'),1],['Glutrüstung oder Salamanderhaut',Object.values(g.gear).some(x=>x&&x[1]==='5')?1:0,1]]},
  {t:'Der Aschenfürst',d:'In der Glutschmiede steht der, der den Fahl entfesselt hat.',to:over('glut','schmiede'),need:g=>[['Aschenfürst besiegt',s(g,'b_glut'),1]]},
- {t:'Herr der Randmark',d:'Vier Throne stehen leer, der Fahl ist gebannt. Diese Lande gehören nun dir.',need:()=>[]}];
+ {t:'Herr der Randmark',d:'Vier Throne stehen leer, und der Fahl fürchtet deine Glut. Diese Lande gehören nun dir.',need:()=>[]}];
 /** Inschriften: take wird abgegeben, kill zählt ab der Annahme. */
 export const SIDE={
+ glut:{t:'Nahrung für die Glut',auto:g=>g.flags.ash,need:g=>[['Trophäen in die Glut gelegt',g.flame,4]],end:'Die Glut brennt heller als je zuvor'},
+ nacht:{t:'Wenn es dunkel wird',auto:g=>g.quest>=8&&g.built.bed,need:g=>[['Überfall auf dein Haus abgewehrt',s(g,'raids'),1]],give:{iron:6,resin:4},end:'Dein Haus hat die Nacht überstanden'},
  kreis:{at:'stones',t:'Stimmen im Kreis',d:'„Schweigt sie zum Schweigen.“ Erlöse Fahlgänger im Nebeltal oder in der Wurzelhöhle.',kill:['husk',6],nm:'Fahlgänger erlöst',give:{heal:2,iron:6}},
  lager:{at:'camp',t:'Der letzte Vorrat',d:'„Wer nach uns kommt, fülle die Kiste.“ Bringe Essen und Verbände an den Stein im Lager.',take:{cooked:4,bandage:3},give:{hide:8,r1s_head:1}},
  morr:{at:'morrweiler',t:'Die Vermissten von Morrweiler',d:'„Sie kamen aus dem Wasser zurück, aber nicht als unsere.“ Erlöse Moorleichen.',kill:['moorleiche',6],nm:'Moorleichen erlöst',give:{r3l_legs:1,lotus:4}},
  firn:{at:'firnlager',t:'Ein Feuer im Schnee',d:'„Nur ein wenig Wärme.“ Bringe Eisblumen und Harz an den Stein im Erfrorenen Lager.',take:{frostfl:5,resin:4},give:{warm:3,pelt:6}},
  asche:{at:'aschendorf',t:'Die Meute',d:'„Sie waren einmal unsere Hunde.“ Beende das Heulen am Verbrannten Dorf.',kill:['aschenhund',6],nm:'Aschenhunde erlegt',give:{obsidian:8,feast:1}}};
-export const sideNeed=(g,k)=>{const S=SIDE[k],b=g.side[k];return S.kill?[[S.nm,s(g,S.kill[0])-b,S.kill[1]]]:Object.entries(S.take).map(([i,c])=>[i,g.count(i),c])};
+export const sideNeed=(g,k)=>{const S=SIDE[k],b=g.side[k];return S.need?S.need(g):S.kill?[[S.nm,s(g,S.kill[0])-b,S.kill[1]]]:Object.entries(S.take).map(([i,c])=>[i,g.count(i),c])};
