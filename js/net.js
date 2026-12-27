@@ -11,7 +11,7 @@ import {PIECES} from './build.js';
 import {ORIGINS} from './game.js';
 import {buildHumanoid,setGear,DEFAULT_LOOK,HAIRS,BEARDS,PAINTS,OUTFITS} from './humanoid.js';
 
-const VER=3,PRE='fahlgrund-koop-',ABC='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',MAX=4,HZ=15;
+const VER=4,PRE='fahlgrund-koop-',ABC='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',MAX=4,HZ=15;
 const ACTS=['swing','swing2','swing3','punch','chop','mine','gather','eat','build'],HOLD=['hammer',...Object.keys(ITEMS).filter(k=>ITEMS[k].hold)];
 const wx=x=>num(x,-640,4400);
 const cleanGear=q=>{const o={};if(q&&typeof q==='object')for(const k of SLOTS)if(Object.hasOwn(SETS,q[k]))o[k]=q[k];return o};

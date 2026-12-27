@@ -78,7 +78,7 @@ export const NODE={
  dead:{name:'Totholz',tool:'axe',hp:3,yield:{wood:3},per:{wood:1},tree:1},
  oak:{name:'Rosteiche',tool:'axe',hp:6,yield:{wood:6},per:{wood:1},tree:1},
  rock:{name:'Fels',tool:'pick',hp:5,yield:{stone:4},per:{stone:1}},
- ore:{name:'Eisenader',tool:'pick',hp:6,yield:{stone:1,iron:3},per:{iron:1}},
+ ore:{name:'Eisenader',tool:'pick',hp:5,yield:{stone:1,iron:3},per:{stone:1}},
  bush:{name:'Blutbeerenstrauch',hand:1,yield:{berry:3}},
  flax:{name:'Aschflachs',hand:1,yield:{fiber:2}},
  shroom:{name:'Fahlpilz',hand:1,yield:{shroom:2}},
@@ -132,7 +132,8 @@ export class Flora{
       const p=.035+f*.62;if(r<p){if(k<.70)this.add('fir',(R()*3)|0,px,pz,.62+R()*.62,a,.15);else if(k<.86)this.add('oak',(R()*2)|0,px,pz,.75+R()*.5,a,.15);else this.add('dead',(R()*2)|0,px,pz,.8+R()*.5,a,.1)}}
     const many=(n,fn,land)=>{const L=LANDS[land],c=L?L.r+20:H,X=L?.x||0,Z=L?.z||0;for(let i=0;i<n;i++){const x=X+(R()*2-1)*c,z=Z+(R()*2-1)*c,b=t.bio(x,z);if(b!==(land||'wald')||!land&&t.h(x,z)>95)continue;fn(x,z,t.h(x,z),t.slope(x,z))}};
     many(3700,(x,z,h,sl)=>{if(!free(x,z,1)||t.mask(x,z,2)>.6||h>75)return;const s=R()<.18?1.6+R()*2.4:.5+R()*.9;this.add('rock',(R()*3)|0,x,z,s,R()*6.28,s*.28,{sy:.7+R()*.7,tx:(R()-.5)*.5,tz:(R()-.5)*.5})});
-    many(4500,(x,z,h,sl)=>{if(h>13||sl>.25||!free(x,z,.8)||R()<.75)return;this.add('ore',0,x,z,.7+R()*.6,R()*6.28,.2)});
+    const R2=rng(77),dryOre=(x,z)=>{for(let i=0;i<4000&&(t.inLake(x,z)||t.h(x,z)>8||t.slope(x,z)>.25||!free(x,z,.8));i++){if(i===0&&!t.inLake(x,z))return[x,z];x=(R2()*2-1)*215;z=(R2()*2-1)*215}return[x,z]};
+    many(4500,(x,z,h,sl)=>{if(h>13||sl>.25||!free(x,z,.8)||R()<.75)return;[x,z]=dryOre(x,z);this.add('ore',0,x,z,.7+R()*.6,R()*6.28,.2)});
     many(3700,(x,z,h,sl)=>{if(h<13||h>50||sl>.2||t.mask(x,z,2)>.3||!free(x,z,.9)||t.inLake(x,z)||R()<.45)return;this.add('bush',0,x,z,.8+R()*.45,R()*6.28)});
     many(10700,(x,z,h,sl)=>{if(h<12||h>50||sl>.2||t.mask(x,z,0)<.55||t.inLake(x,z)||R()<.45)return;this.add('flax',0,x,z,.8+R()*.4,R()*6.28)});
     many(10700,(x,z,h,sl)=>{if(h>10?t.mask(x,z,1)<.7||R()<.78:R()<.5)return;if(sl>.25||t.inLake(x,z))return;this.add('shroom',0,x,z,.8+R()*.9,R()*6.28)});

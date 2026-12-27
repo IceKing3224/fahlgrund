@@ -52,7 +52,7 @@ export class Terrain{
       g.setAttribute('position',new THREE.BufferAttribute(P,3));g.setAttribute('normal',new THREE.BufferAttribute(O,3));g.setAttribute('mask',new THREE.BufferAttribute(K,4,true));g.setAttribute('land',new THREE.BufferAttribute(L,4,true));g.setIndex(I);
       const m=new THREE.Mesh(g,this.mat);m.receiveShadow=true;m.matrixAutoUpdate=false;this.group.add(m)}
     this.hTex=new THREE.DataTexture(this.H,N,N,THREE.RedFormat,THREE.FloatType);this.hTex.needsUpdate=true;
-    this.mTex=new THREE.DataTexture(this.M,N,N,THREE.RGBAFormat);this.mTex.magFilter=this.mTex.minFilter=THREE.LinearFilter;this.mTex.needsUpdate=true;this.bTex=new THREE.DataTexture(this.B,N,N,THREE.RGBAFormat);this.bTex.magFilter=this.bTex.minFilter=THREE.LinearFilter;this.bTex.needsUpdate=true;
+    this.gTex=new THREE.DataTexture(new Uint8Array(SIZE*SIZE),SIZE,SIZE,THREE.RedFormat);this.gTex.needsUpdate=true;this.mTex=new THREE.DataTexture(this.M,N,N,THREE.RGBAFormat);this.mTex.magFilter=this.mTex.minFilter=THREE.LinearFilter;this.mTex.needsUpdate=true;this.bTex=new THREE.DataTexture(this.B,N,N,THREE.RGBAFormat);this.bTex.magFilter=this.bTex.minFilter=THREE.LinearFilter;this.bTex.needsUpdate=true;
     this.water();this.backdrop()}
   /** Höhe aus Grundland, Pässen und äußeren Landen; merkt sich nebenbei deren Anteile. */
   rawAll(x,z,o){const w=landW(x,z),w0=[...w];let h=w[0]>=1||w[1]>=1||w[2]>=1?0:rawH(x,z);
@@ -73,6 +73,8 @@ export class Terrain{
   inLake(x,z){return(Math.hypot(x-LAKE.x,z-LAKE.z)<100||x<-280&&this.land(x,z,0)>.3)&&this.h(x,z)<WATER}
   inLava(x,z){return x>280&&(x<SIZE?this.land(x,z,2)>.3&&this.h(x,z)<LAVA-.05:!!this.zones?.at(x)?.hot(x,z))}
   /** Abstand zum Ufer, 0 am und im See. */
+  /** Graskarte: 1 m je Punkt, wo ein Fundament steht, wächst kein Gras. */
+  cut(s,on){const t=this.gTex,c=Math.cos(s.ry),k=Math.sin(s.ry);for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++){const X=Math.floor(s.x+SIZE/2)+i,Z=Math.floor(s.z+SIZE/2)+j,x=X+.5-SIZE/2-s.x,z=Z+.5-SIZE/2-s.z;if(X>=0&&Z>=0&&X<SIZE&&Z<SIZE&&Math.abs(x*c-z*k)<1.7&&Math.abs(x*k+z*c)<1.7)t.image.data[Z*SIZE+X]=on?255:0}t.needsUpdate=true}
   lakeDist(x,z){return x>SIZE?99: this.land(x,z,0)>.5?8:Math.max(0,Math.hypot(x-LAKE.x,z-LAKE.z)-62)}
   material(){const m=new THREE.MeshStandardMaterial({roughness:.95,metalness:0});const u={};for(const k of['grass','forest','rock','dirt']){u['t_'+k]={value:tex[k]};u['n_'+k]={value:tex[k+'N']}}for(const k of['snow','ash','mud'])u['t_'+k]={value:tex[k]};u.n_snow={value:tex.snowN};
     return patch(m,'terrain',s=>{Object.assign(s.uniforms,u);
@@ -147,11 +149,11 @@ export class Grass{
       I.push(o,o+1,o+2,o+1,o+3,o+2,o+2,o+3,o+4,o+3,o+5,o+4,o+4,o+5,o+6)}
     const g=new THREE.InstancedBufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(P.map((_,i)=>i%3==1?1:0),3));g.setIndex(I);
     const off=new Float32Array(count*4);for(let i=0;i<count;i++){off[i*4]=R();off[i*4+1]=R();off[i*4+2]=R();off[i*4+3]=R()}g.setAttribute('off',new THREE.InstancedBufferAttribute(off,4));g.instanceCount=count;
-    this.u={hT:{value:ter.hTex},mT:{value:ter.mTex},bT:{value:ter.bTex},rg:{value:range},pl:{value:V()}};
+    this.u={hT:{value:ter.hTex},mT:{value:ter.mTex},bT:{value:ter.bTex},cT:{value:ter.gTex},rg:{value:range},pl:{value:V()}};
     const m=new THREE.MeshStandardMaterial({side:THREE.DoubleSide,roughness:.85,color:0xffffff});
     patch(m,'grass',s=>{Object.assign(s.uniforms,this.u);
       s.vertexShader=s.vertexShader.replace('#include <common>',`#include <common>
-attribute vec4 off;uniform sampler2D hT,mT,bT;uniform float rg;uniform vec3 pl;uniform vec4 uAtmo[9];varying vec3 gC;varying float gT;
+attribute vec4 off;uniform sampler2D hT,mT,bT,cT;uniform float rg;uniform vec3 pl;uniform vec4 uAtmo[9];varying vec3 gC;varying float gT;
 float hF(ivec2 i){return texelFetch(hT,clamp(i,ivec2(0),ivec2(${N-1})),0).r;}
 float gh(vec2 p){vec2 u=(p/${SIZE}.+.5)*${N-1}.;ivec2 i=ivec2(floor(u));vec2 f=u-floor(u);float a=hF(i+ivec2(1,0)),b=hF(i+ivec2(0,1));if(f.x+f.y<1.){float c=hF(i);return c+(a-c)*f.x+(b-c)*f.y;}float d=hF(i+ivec2(1,1));return d+(b-d)*(1.-f.x)+(a-d)*(1.-f.y);}
 float gh1(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
@@ -160,7 +162,7 @@ float gn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(gh1(i
         float gH=gh(gp);vec3 objectNormal=normalize(vec3(gh(gp-vec2(1.,0.))-gh(gp+vec2(1.,0.)),1.6,gh(gp-vec2(0.,1.))-gh(gp+vec2(0.,1.))));`)
       .replace('#include <begin_vertex>',`vec4 mk=texture2D(mT,(gp/${SIZE}.+.5)*${N-1}./${N}.+.5/${N}.);float dd=length(gp-c0);
         float cl=gn(gp*.35),big=gn(gp*.07+9.);float den=mk.r*(.45+.9*cl)+mk.g*.10;
-        float keep=step(off.z*.9+.05,den)*(1.-smoothstep(rg*.65,rg,dd));
+        float keep=step(texelFetch(cT,ivec2(gp+${SIZE/2}.),0).r,.5)*step(off.z*.9+.05,den)*(1.-smoothstep(rg*.65,rg,dd));
         float hg=keep*smoothstep(.8,2.1,length(vec3(gp.x,gH+.5,gp.y)-uAtmo[4].xyz))*mix(.32,.95,off.w)*(.55+.75*big)*(.6+.4*mk.r)*(1.+.25*smoothstep(8.,rg,dd));
         vec3 transformed=position;float t=position.y;float ro=off.w*40.;transformed.xz=mat2(cos(ro),sin(ro),-sin(ro),cos(ro))*transformed.xz;
         transformed.xz*=1.+dd*.05;transformed*=vec3(min(1.,hg*2.5),hg,min(1.,hg*2.5));
