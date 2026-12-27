@@ -1,0 +1,19 @@
+# Fahlgrund
+
+Düsteres 3D-Fantasy-Survival-Spiel im Browser, allein oder zu viert im Online-Koop.
+
+**Spielen:** https://iceking3224.github.io/fahlgrund/
+
+## Gemeinsam spielen
+1. Der Gastgeber wählt im Titelbild „Gemeinsam spielen“ und dann „Meine Welt öffnen“.
+2. Er schickt den Einladungslink oder den fünfstelligen Code weiter.
+3. Mitspieler öffnen den Link, erstellen ihre Figur und treten bei. Ein Konto braucht niemand.
+
+Die Welt läuft im Browser des Gastgebers und wird dort gespeichert. Sie ist offen, solange er spielt.
+
+## Technik
+Reine statische Seite ohne Build: three.js für die Darstellung, WebRTC über PeerJS für den Koop (`js/net.js`).
+Den Verbindungsaufbau vermittelt der öffentliche PeerJS-Server, danach reden die Browser direkt miteinander.
+Lizenzen der Bibliotheken und Schriften: `vendor/LIZENZEN.txt`.
+
+Lokal starten: `python3 -m http.server` in diesem Ordner, dann http://localhost:8000 öffnen.

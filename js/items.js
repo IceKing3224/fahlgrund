@@ -1,0 +1,60 @@
+// Gegenstände, Rezepte, Werkzeugmodelle und gerenderte Symbole
+import * as THREE from 'three';
+import {V,rng,triMat,mergeGeos,tube,lerp} from './core.js';
+import {roundBox} from './humanoid.js';
+import {rockGeo,smoothN} from './flora.js';
+export const ITEMS={
+ wood:{n:'Holz',d:'Raues Schwarztannenholz. Grundstoff für fast alles.'},stone:{n:'Stein',d:'Scharfkantiger Bruchstein.'},fiber:{n:'Flachsfaser',d:'Zähe Fasern des Aschflachses. Wird zu Schnur und Stoff.'},resin:{n:'Harz',d:'Brennt lange und rußt stark.'},
+ iron:{n:'Eisenerz',d:'Rostrotes Erz aus den Adern im Fahl.'},hide:{n:'Fell',d:'Grobes Tierfell.'},bone:{n:'Knochen',d:'Leicht, hart, unheimlich glatt.'},
+ berry:{n:'Blutbeeren',d:'Säuerlich. Stillt ein wenig Hunger.',eat:{food:9,hp:2}},shroom:{n:'Fahlpilz',d:'Leuchtet schwach. Verlängert die Zeit, die du im Fahl überlebst.',eat:{food:4,fahl:35}},
+ meat:{n:'Rohes Fleisch',d:'Roh kaum genießbar. Gehört über ein Feuer.',eat:{food:8,hp:-6}},cooked:{n:'Gebratenes Fleisch',d:'Sättigt und lässt Wunden langsam heilen.',eat:{food:34,hp:14,regen:20}},stew:{n:'Jägereintopf',d:'Warm, schwer und kräftigend. Erhöht die Ausdauer für eine Weile.',eat:{food:55,hp:25,regen:40,stam:180}},
+ bandage:{n:'Verband',d:'Schließt Wunden.',eat:{hp:38}},
+ axe:{n:'Steinaxt',d:'Fällt Bäume und taugt zur Not als Waffe.',tool:'axe',dmg:18,pow:1,hold:1},pick:{n:'Steinpicke',d:'Bricht Fels und Erz.',tool:'pick',dmg:14,pow:1,hold:1},
+ blade:{n:'Eisenklinge',d:'Schwer, schartig, zuverlässig.',tool:'blade',dmg:36,hold:1},bow:{n:'Jagdbogen',d:'Linke Maustaste halten, um zu spannen. Benötigt Pfeile.',tool:'bow',dmg:44,hold:1},
+ torch:{n:'Fackel',d:'Spendet Licht und hält Wölfe auf Abstand.',tool:'torch',dmg:9,hold:1},arrow:{n:'Pfeile',d:'Mit Steinspitze.'},
+ armor:{n:'Lederrüstung',d:'Verringert erlittenen Schaden um ein Drittel.',wear:1}};
+export const RECIPES=[
+ {id:'axe',in:{wood:3,stone:2,fiber:2}},{id:'pick',in:{wood:3,stone:3,fiber:2}},{id:'torch',in:{wood:2,fiber:2}},{id:'bow',in:{wood:4,fiber:4}},{id:'arrow',n:8,in:{wood:2,stone:1,fiber:1}},{id:'bandage',in:{fiber:4}},
+ {id:'cooked',in:{meat:1},at:'fire'},{id:'stew',in:{meat:1,shroom:1,berry:2},at:'fire'},
+ {id:'blade',in:{iron:5,wood:2,hide:1},at:'bench'},{id:'armor',in:{hide:5,fiber:4,bone:2},at:'bench'},{id:'arrow',n:12,in:{wood:2,bone:1,fiber:1},at:'bench'}];
+let M=null;const mats=()=>M||(M={wood:triMat({map:'wood',scale:3,color:new THREE.Color(1.1,1,.9)}),bark:triMat({map:'bark',scale:3}),stone:triMat({map:'rock',scale:2.4,color:new THREE.Color(1.5,1.5,1.5)}),cord:triMat({map:'cloth',scale:14,color:0xd0b890}),lea:triMat({map:'leather',scale:9,color:new THREE.Color(1.1,.65,.42)}),iron:triMat({map:'leather',scale:5,bump:.4,color:new THREE.Color(1.6,1.65,1.75),metalness:.75,roughness:.36}),bone:triMat({map:'cloth',scale:1,color:new THREE.Color(2,1.85,1.55),roughness:.5}),
+  red:new THREE.MeshStandardMaterial({color:0x7a0a10,roughness:.3}),meat:triMat({map:'leather',scale:7,color:new THREE.Color(2.2,.5,.42),roughness:.4}),cook:triMat({map:'leather',scale:7,color:new THREE.Color(1.5,.62,.3),roughness:.45}),fur:triMat({map:'fur',scale:3,color:new THREE.Color(1.6,1.2,.9)}),glow:new THREE.MeshStandardMaterial({color:0x2a6660,emissive:0x40d8c4,emissiveIntensity:.8}),resin:new THREE.MeshStandardMaterial({color:0xb8651a,roughness:.12,emissive:0x5a2404,emissiveIntensity:.5}),coal:new THREE.MeshStandardMaterial({color:0x120d0b,emissive:0xff5a14,emissiveIntensity:1.5}),feather:new THREE.MeshStandardMaterial({color:0x8a8680,side:THREE.DoubleSide,roughness:.9}),linen:triMat({map:'cloth',scale:7,color:new THREE.Color(2.2,2.05,1.75)}),ore:triMat({map:'rock',scale:2.4,color:new THREE.Color(1.9,1.0,.72),metalness:.35,roughness:.5})});
+const G=()=>new THREE.Group();const add=(g,geo,m,x=0,y=0,z=0,rx=0,ry=0,rz=0,s=1)=>{const q=new THREE.Mesh(geo,m);q.position.set(x,y,z);q.rotation.set(rx,ry,rz);if(s.length)q.scale.set(...s);else q.scale.setScalar(s);q.castShadow=true;g.add(q);return q};
+const shaft=(l0,l1,r)=>tube([V(0,l0,0),V(.006,(l0+l1)/2,.008),V(0,l1,0)],t=>r*(1.12-.2*t),7);
+function plate(pts,th,bev){const s=new THREE.Shape(pts.map(p=>new THREE.Vector2(...p)));const g=new THREE.ExtrudeGeometry(s,{depth:th*.2,bevelEnabled:true,bevelThickness:th*.4,bevelSize:bev,bevelSegments:2,steps:1});g.translate(0,0,-th*.1);return g}
+/** Modelle: Griff im Ursprung, Schaft entlang +Y, Schneide nach +Z. */
+export function model(id){const m=mats(),g=G();const wrap=(y,r=.022)=>{for(let i=0;i<4;i++)add(g,new THREE.TorusGeometry(r,.0055,5,12),m.cord,0,y+i*.011,0,Math.PI/2+.12*(i%2?1:-1))};
+ switch(id){
+ case'axe':{add(g,shaft(-.24,.46,.0165),m.wood);const h=rockGeo(212,2,.62);h.scale(.062,.075,.10);const p=h.attributes.position;for(let i=0;i<p.count;i++){const z=p.getZ(i);if(z>0)p.setX(i,p.getX(i)*Math.max(.08,1-z*9.5)),p.setY(i,p.getY(i)*(1+z*5))}smoothN(h);add(g,h,m.stone,0,.40,.055,0,0,0,1.35);wrap(.33);wrap(.43);wrap(-.12,.019);break}
+ case'pick':{add(g,shaft(-.26,.50,.0165),m.wood);add(g,tube([V(0,.40,.27),V(0,.455,.12),V(0,.47,0),V(0,.45,-.11),V(0,.40,-.20)],t=>.036*Math.pow(Math.sin(Math.max(.03,Math.min(.97,t))*Math.PI),.62)+.002,7),m.stone);wrap(.41);wrap(.47);wrap(-.12,.019);break}
+ case'blade':{add(g,plate([[-.024,0],[.026,0],[.031,.30],[.027,.62],[.004,.78],[-.020,.63],[-.020,.45],[-.027,.40],[-.024,.2]],.012,.006),m.iron,0,.10,0,0,-Math.PI/2);add(g,roundBox(.026,.026,.15,.01),m.iron,0,.10,0);add(g,shaft(-.10,.10,.014),m.lea);add(g,new THREE.IcosahedronGeometry(.024,1),m.iron,0,-.11,0);break}
+ case'bow':{const c=[];for(let i=0;i<=12;i++){const t=i/12*2-1;c.push(V(0,t*.66,-(.17*t*t)+(Math.abs(t)>.85?(Math.abs(t)-.85)*.35:0)+.02))}add(g,tube(c,t=>.0145*(1.1-Math.abs(t*2-1)*.6),7),m.wood);add(g,tube([V(0,-.07,.02),V(0,.07,.02)],.021,8),m.lea);
+   const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.Float32BufferAttribute([0,.655,-.10,0,0,-.10,0,-.655,-.10],3));const l=new THREE.Line(sg,new THREE.LineBasicMaterial({color:0xcfc4ac}));l.frustumCulled=false;g.add(l);g.userData.string=l;const a=model('arrow1');a.visible=false;g.add(a);g.userData.arrow=a;break}
+ case'arrow1':{add(g,tube([V(0,0,0),V(0,0,.70)],.0045,5),m.wood);add(g,new THREE.ConeGeometry(.013,.05,4),m.stone,0,0,.72,Math.PI/2);for(let i=0;i<3;i++)add(g,new THREE.PlaneGeometry(.03,.10),m.feather,Math.cos(i*2.09)*.015,Math.sin(i*2.09)*.015,.07,Math.PI/2,0,0).rotation.set(Math.PI/2,i*2.09,0);break}
+ case'torch':{add(g,shaft(-.20,.34,.017),m.bark);add(g,tube([V(0,.32,0),V(0,.38,0),V(0,.45,0)],t=>.040*Math.sin(.6+t*2),8),m.linen);add(g,new THREE.IcosahedronGeometry(.030,1),m.coal,0,.45,0);const t=new THREE.Object3D();t.position.y=.46;g.add(t);g.userData.tip=t;break}
+ case'hammer':{add(g,shaft(-.18,.28,.015),m.wood);add(g,roundBox(.07,.07,.15,.012),m.iron,0,.28,0);break}
+ case'wood':for(let i=0;i<4;i++)add(g,tube([V(-.32,0,0),V(.32,.01,0)],.062,9),m.bark,[0,.02,-.02,.01][i],[0,.0,.105,.105][i],[-.066,.066,-.03,.08][i]),add(g,new THREE.CircleGeometry(.060,12),m.wood,[0,.02,-.02,.01][i]+.321,[.01,.01,.115,.115][i],[-.066,.066,-.03,.08][i],0,Math.PI/2);break;
+ case'stone':add(g,rockGeo(3,2),m.stone,0,0,0,0,.4,0,.17);add(g,rockGeo(8,2),m.stone,.2,-.05,.09,0,1,0,.11);add(g,rockGeo(5,2),m.stone,-.17,-.06,.13,0,2,0,.09);break;
+ case'iron':add(g,rockGeo(33,2),m.ore,0,0,0,0,.4,0,.17);add(g,rockGeo(28,2),m.ore,.18,-.05,.1,0,1,0,.11);break;
+ case'fiber':{const R=rng(3);for(let i=0;i<26;i++){const a=(R()-.5)*.12,b=(R()-.5)*.12;add(g,tube([V(a*1.6,-.26,b*1.6),V(a*.5,0,b*.5),V(a*2.3+(R()-.5)*.08,.26,b*2.3)],.007,4),m.cord)}add(g,new THREE.TorusGeometry(.055,.014,6,14),m.lea,0,0,0,Math.PI/2);break}
+ case'resin':add(g,new THREE.SphereGeometry(.12,18,14),m.resin,0,0,0,0,0,0,[1,1.25,1]);add(g,new THREE.SphereGeometry(.07,14,10),m.resin,.13,-.06,.05);break;
+ case'hide':{const p=new THREE.PlaneGeometry(.5,.56,24,24),q=p.attributes.position;for(let i=0;i<q.count;i++){const x=q.getX(i),y=q.getY(i),a=Math.atan2(y,x);const r=1-.16*Math.cos(a*4)-.05*Math.sin(a*9);q.setXYZ(i,x*r,y*r,Math.sin(x*14)*.03+Math.cos(y*11)*.03)}p.computeVertexNormals();const h=m.fur.clone();h.side=THREE.DoubleSide;add(g,p,m.fur,0,0,0,-.5,.2,.2);break}
+ case'bone':for(const[r,y]of[[.6,0],[-.5,.05]]){const b=G();add(b,tube([V(0,-.2,0),V(.01,0,0),V(0,.2,0)],t=>.022+.016*Math.pow(Math.abs(t*2-1),3),8),m.bone);for(const s of[-1,1])for(const k of[-1,1])add(b,new THREE.IcosahedronGeometry(.034,2),m.bone,k*.026,s*.215,0);b.rotation.z=r;b.position.z=y;g.add(b)}break;
+ case'berry':{const R=rng(6);for(let i=0;i<17;i++)add(g,new THREE.SphereGeometry(.05,14,10),m.red,(R()-.5)*.24,(R()-.5)*.2,(R()-.5)*.2);break}
+ case'shroom':for(const[x,h,s]of[[0,.24,1],[-.11,.15,.7],[.12,.17,.75]]){add(g,tube([V(x,-.16,0),V(x*1.05,h-.16,0)],.022*s,8),m.bone);add(g,new THREE.SphereGeometry(.11*s,18,10,0,6.3,0,1.5),m.glow,x*1.05,h-.17,0,0,0,0,[1,.8,1])}break;
+ case'meat':case'cooked':{const k=id==='meat'?m.meat:m.cook;add(g,new THREE.SphereGeometry(.15,20,14),k,.03,.03,0,0,0,.6,[1.25,.85,.75]);add(g,tube([V(-.10,-.07,0),V(-.27,-.19,0)],.019,8),m.bone);for(const s of[-1,1])add(g,new THREE.IcosahedronGeometry(.03,2),m.bone,-.28+s*.016,-.20-s*.018,0);break}
+ case'stew':add(g,new THREE.LatheGeometry([[0,-.10],[.11,-.10],[.17,-.03],[.19,.06],[.17,.06],[.15,.0],[0,0]].map(p=>new THREE.Vector2(...p)),26),m.wood);add(g,new THREE.CircleGeometry(.168,24),m.cook,0,.035,0,-Math.PI/2);for(let i=0;i<5;i++)add(g,new THREE.IcosahedronGeometry(.034,1),i%2?m.meat:m.glow,Math.cos(i*1.3)*.09,.04,Math.sin(i*1.3)*.09);break;
+ case'bandage':add(g,new THREE.CylinderGeometry(.11,.11,.15,26),m.linen,0,0,0,.35,0,.2);add(g,new THREE.TorusGeometry(.075,.012,6,20),m.linen,.02,.07,.03,Math.PI/2+.35);break;
+ case'arrow':for(let i=0;i<3;i++){const a=model('arrow1');a.rotation.set(-Math.PI/2,0,0);a.scale.setScalar(1);const w=G();w.add(a);a.position.y=-.35;w.rotation.z=(i-1)*.22;w.position.z=i*.02;g.add(w)}break;
+ case'armor':add(g,roundBox(.36,.42,.2,.09,4),m.lea);for(const s of[-1,1])add(g,new THREE.SphereGeometry(.10,16,10),m.lea,s*.2,.17,0,0,0,0,[1,.75,1]);add(g,roundBox(.38,.05,.215,.02),m.iron,0,-.13,0);break}
+ return g}
+// ---- Symbole: Modelle werden einmalig in kleine Bilder gerendert -----------
+export const ICON={};
+export function renderIcons(r,extra={}){const S=128,rt=new THREE.WebGLRenderTarget(S,S,{type:THREE.HalfFloatType,samples:4,colorSpace:THREE.NoColorSpace}),sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(26,1,.05,60),buf=new Uint16Array(S*S*4);
+  sc.fog=new THREE.FogExp2(0,0);const k=new THREE.DirectionalLight(0xffe0bc,4.6);k.position.set(-2,3,3);const b=new THREE.DirectionalLight(0x9cc4d8,3.2);b.position.set(3,1,-2);sc.add(k,b,new THREE.HemisphereLight(0xc0ccd8,0x50463c,2.6));
+  const c=document.createElement('canvas');c.width=c.height=S;const g=c.getContext('2d'),im=g.createImageData(S,S);const jobs=Object.keys(ITEMS).map(i=>[i,()=>{const m=model(i);if(['axe','pick','blade','torch','bow'].includes(i)){const w=G();w.add(m);m.rotation.set(0,-Math.PI/2,0);w.rotation.z=-.75;return w}return m},.35,.35]).concat(Object.entries(extra).map(([i,f])=>[i,f,.42,.6]));
+  const cc=r.getClearColor(new THREE.Color()),ca=r.getClearAlpha();r.setClearColor(0,0);
+  for(const[id,f,el,az]of jobs){const o=f();sc.add(o);o.updateMatrixWorld(true);const bx=new THREE.Box3().setFromObject(o),sp=bx.getBoundingSphere(new THREE.Sphere());const d=sp.radius/Math.sin(cam.fov*Math.PI/360)*.92;cam.position.set(Math.sin(az)*Math.cos(el),Math.sin(el),Math.cos(az)*Math.cos(el)).multiplyScalar(d).add(sp.center);cam.lookAt(sp.center);cam.updateMatrixWorld();r.setRenderTarget(rt);r.clear();r.render(sc,cam);r.readRenderTargetPixels(rt,0,0,S,S,buf);
+    for(let y=0;y<S;y++)for(let x=0;x<S;x++){const q=((S-1-y)*S+x)*4,w=(y*S+x)*4,a=THREE.DataUtils.fromHalfFloat(buf[q+3]);for(let j=0;j<3;j++){let v=THREE.DataUtils.fromHalfFloat(buf[q+j])/Math.max(a,.01);v=v*1.1/(1+v*.45);im.data[w+j]=Math.min(255,Math.pow(Math.max(0,v),1/2.2)*255)}im.data[w+3]=a*255}
+    g.putImageData(im,0,0);ICON[id]=c.toDataURL();sc.remove(o)}
+  r.setRenderTarget(null);r.setClearColor(cc,ca);rt.dispose()}
