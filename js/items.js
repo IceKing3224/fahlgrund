@@ -38,6 +38,15 @@ export const SETS={'1l':{n:'Lederne',g:['Lederkappe','Lederwams','Lederhose'],p:
 export const SLOTS=['head','chest','legs'];const SW=[.26,.44,.30];
 for(const k in SETS)SLOTS.forEach((sl,i)=>{const S=SETS[k],heavy=k[1]==='s';ITEMS[`r${k}_${sl}`]={n:S.g[i],d:heavy?'Schwer: schützt am besten, drei Teile geben 20 Leben.':'Leicht: drei Teile machen dich leiser und ausdauernder.',wear:sl,set:k,prot:Math.round(S.p*SW[i]),warm:(S.warm||0)/3,cool:(S.cool||0)/3,t:+k[0]}});
 /** c: Reiter im Handwerk (w Werkzeug und Waffen, r Rüstung, v Vorräte), at: nötige Station */
+/** Größte Menge je Platz. */
+export const stack=id=>ITEMS[id].tool&&id!=='torch'||ITEMS[id].wear?1:id==='arrow'?60:40;
+/** Legt n Stück in eine Liste von Plätzen, zuerst an Platz at, dann zu Gleichem, dann ins Freie. Liefert, was nicht passt. */
+export function stow(L,id,n,at=-1){const mx=stack(id),fill=i=>{const s=L[i];if(!n||s&&(s.id!==id||s.n>=mx))return;const k=Math.min(n,mx-(s?.n||0));if(s)s.n+=k;else L[i]={id,n:k};n-=k};if(at>=0&&at<L.length)fill(at);L.forEach((s,i)=>s&&fill(i));L.forEach((s,i)=>s||fill(i));return n}
+/** Verschiebt innerhalb einer Liste: Gleiches wird gestapelt, anderes tauscht den Platz. */
+export function shift(L,a,b){const p=L[a],q=L[b];if(a===b||!p)return;const mx=stack(p.id);if(q&&q.id===p.id&&q.n<mx){const k=Math.min(p.n,mx-q.n);q.n+=k;p.n-=k;if(!p.n)L[a]=null}else[L[a],L[b]]=[q,p]}
+export const BOX=24;
+/** Truheninhalt aus Spielstand oder Netz: nur bekannte Gegenstände in erlaubter Menge. */
+export const cleanBox=b=>Array.from({length:BOX},(_,i)=>{const s=Array.isArray(b)?b[i]:null;return s&&typeof s==='object'&&Object.hasOwn(ITEMS,s.id)&&Number.isInteger(s.n)&&s.n>0?{id:s.id,n:Math.min(s.n,stack(s.id))}:null});
 export const RECIPES=[
  {id:'axe',c:'w',in:{wood:3,stone:2,fiber:2}},{id:'pick',c:'w',in:{wood:3,stone:3,fiber:2}},{id:'torch',c:'w',in:{wood:2,fiber:2}},{id:'bow',c:'w',in:{wood:4,fiber:4}},{id:'arrow',c:'w',n:8,in:{wood:2,stone:1,fiber:1}},{id:'bandage',c:'v',in:{fiber:4}},
  {id:'cooked',c:'v',in:{meat:1},at:'fire'},{id:'stew',c:'v',in:{meat:1,shroom:1,berry:2},at:'fire'},{id:'heal',c:'v',in:{lotus:1,berry:3,resin:1},at:'fire'},{id:'warm',c:'v',in:{resin:1,berry:2,shroom:1},at:'fire'},{id:'cool',c:'v',in:{frostfl:2,lotus:1},at:'fire'},{id:'feast',c:'v',in:{meat:3,ashlily:1,berry:3},at:'fire'},

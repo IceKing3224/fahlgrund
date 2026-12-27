@@ -4,7 +4,7 @@ import {V,clamp,lerp,smooth,damp,angDiff} from './core.js';
 import {A} from './atmo.js';
 import {WATER,PLACES,LANDS,FAHL,LAVA} from './terrain.js';
 import {NODE} from './flora.js';
-import {ITEMS,SLOTS,TIER,model,mount} from './items.js';
+import {ITEMS,SLOTS,TIER,model,mount,stack,stow,shift} from './items.js';
 import {PIECES,LH} from './build.js';
 import {buildHumanoid,setGear} from './humanoid.js';
 import {Tiere} from './foes.js';
@@ -17,9 +17,26 @@ export class Game{
   reset(){this.hp=100;this.food=80;this.st=100;this.maxHp=100;this.inv=Array(24).fill(null);this.slot=0;this.got={};this.made={};this.built={};this.stat={};this.flags={};this.quest=0;this.fahl=100;this.regen=0;this.stamB=0;this.gear={head:null,chest:null,legs:null};this.side={};this.cold=0;this.heat=0;this.warmT=0;this.coolT=0;this.combo=0;this.comboT=0;this.blk=false;this.bedPos=null;this.dead=false;this.iv=0;this.combat=0;this.opened=[]}
   // ---- Inventar
   count(id){let n=0;for(const s of this.inv)if(s&&s.id===id)n+=s.n;return n}
-  give(id,n=1,quiet){const tool=ITEMS[id].tool&&id!=='torch'||ITEMS[id].wear,mx=tool?1:id==='arrow'?60:40;let r=n;for(const s of this.inv)if(r&&s&&s.id===id&&s.n<mx){const k=Math.min(r,mx-s.n);s.n+=k;r-=k}for(let i=0;i<this.inv.length&&r;i++)if(!this.inv[i]){const k=Math.min(r,mx);this.inv[i]={id,n:k};r-=k}
+  give(id,n=1,quiet){const r=stow(this.inv,id,n);
     const g=n-r;if(g){this.got[id]=(this.got[id]||0)+g;if(!quiet)this.emit('loot',id,g)}if(r)this.emit('msg','Dein Beutel ist voll.');this.emit('inv');return g}
   take(id,n){for(let i=this.inv.length-1;i>=0&&n;i--){const s=this.inv[i];if(s&&s.id===id){const k=Math.min(n,s.n);s.n-=k;n-=k;if(!s.n)this.inv[i]=null}}this.emit('inv')}
+  /** Verschieben im Beutel. */
+  move(a,b){shift(this.inv,a,b);this.emit('inv')}
+  /** Vernichtet einen Teil eines Stapels, aber nur, wenn dort noch derselbe Gegenstand liegt. */
+  destroy(i,s,n){if(!s||this.inv[i]!==s)return false;s.n-=Math.min(n,s.n);if(!s.n)this.inv[i]=null;this.snd.play('break');this.emit('inv');return true}
+  // ---- Truhen: der Gastgeber führt den Inhalt, Mitspieler bitten ihn um jede Änderung
+  get away(){return this.net?.guest&&this.net.active?this.net:null}
+  boxNew(s){if(this.net?.host)this.net.all({k:'xb',i:s.id,b:s.box});this.emit('inv')}
+  /** Stapel i aus dem Beutel in die Truhe s, möglichst an Platz at. */
+  boxIn(s,i,at=-1){const q=this.inv[i];if(!q)return;this.snd.play('pick');if(this.away){this.inv[i]=null;this.away.to(0,{k:'xi',i:s.id,id:q.id,n:q.n,at});this.emit('inv');return}const r=stow(s.box,q.id,q.n,at);if(r)this.emit('msg','Die Truhe ist voll.');this.inv[i]=r?{id:q.id,n:r}:null;this.boxNew(s)}
+  /** Platz j der Truhe s in den Beutel, so viel hineinpasst. */
+  boxOut(s,j,at=-1){this.boxTake(s,[j],at)}
+  boxAll(s){this.boxTake(s,s.box.map((q,j)=>j))}
+  boxTake(s,L,at=-1){const I=this.inv.map(q=>q&&{...q});let full=false,any=false;for(const j of L){const q=s.box[j];if(!q)continue;const id=q.id,n=q.n-stow(I,id,q.n,at);if(n<q.n)full=true;if(!n)continue;any=true;if(this.away)this.away.to(0,{k:'xo',i:s.id,j,id,n,at});else{q.n-=n;if(!q.n)s.box[j]=null;stow(this.inv,id,n,at)}}if(any)this.snd.play('pick');if(full)this.emit('msg','Dein Beutel ist voll.');if(any&&!this.away)this.boxNew(s)}
+  /** Alles einlagern, wovon schon etwas in der Truhe liegt. */
+  boxSame(s){const K=new Set(s.box.filter(Boolean).map(q=>q.id));this.inv.forEach((q,i)=>{if(q&&K.has(q.id)&&stack(q.id)>1)this.boxIn(s,i)})}
+  boxMove(s,a,b){if(this.away)return this.away.to(0,{k:'xm',i:s.id,a,b});shift(s.box,a,b);this.boxNew(s)}
+  boxDestroy(s,j,q,n){const c=s.box[j];if(!c||c.id!==q.id)return false;this.snd.play('break');if(this.away)this.away.to(0,{k:'xd',i:s.id,j,id:c.id,n});else{c.n-=Math.min(n,c.n);if(!c.n)s.box[j]=null;this.boxNew(s)}return true}
   can(inn){return Object.entries(inn).every(([k,n])=>this.count(k)>=n)}
   station(at){if(!at)return true;if(at==='fire'){const p=this.pos;return!!this.build.near('fire',p,4.5)}return!!this.build.near(at,this.pos,4.5)}
   craft(r){if(!this.can(r.in)||!this.station(r.at)){this.snd.play('no');return false}for(const k in r.in)this.take(k,r.in[k]);this.give(r.id,r.n||1);this.made[r.id]=(this.made[r.id]||0)+(r.n||1);this.snd.play('craft');if(ITEMS[r.id].wear&&!this.gear[ITEMS[r.id].wear]){const i=this.inv.findIndex(q=>q?.id===r.id);if(i>=0)this.wear(i)}this.emit('inv');return true}
@@ -88,10 +105,10 @@ export class Game{
     if(this.net?.active)for(const a of this.net.av.values())if(a.dead&&a.pos.distanceTo(P)<2.4)return{k:'revive',o:a,l:a.name+' aufhelfen',h:3};
     const A0=this.places.ash;if(!this.flags.ash&&this.quest>=10&&Math.hypot(A0.x-P.x,A0.z-P.z)<6.5)return{k:'ash',l:'Glut entfachen',h:3};
     const n=this.aimNode(2.1);if(n){const K=NODE[n.kind];if(K.hand)return{k:'node',o:n,l:`${K.name} sammeln`};}
-    let b=null;for(const s of this.build.list){if(!['door','bed','fire','bench','forge'].includes(s.t))continue;const d=Math.hypot(s.x-P.x,s.z-P.z);if(d<2.4&&Math.abs(s.y-P.y)<1.5&&fr(s.x,s.z)<1.1&&(!b||d<b.d))b={d,s}}if(b){const s=b.s;return s.t==='door'?{k:'door',o:s,l:s.open?'Tür schließen':'Tür öffnen'}:s.t==='bed'?{k:'bed',o:s,l:'Schlafen',h:1}:{k:'craft',o:s,l:s.t==='fire'?'Kochen':s.t==='forge'?'Schmiede benutzen':'Werkbank benutzen'}}
+    let b=null;for(const s of this.build.list){if(!['door','bed','fire','bench','forge','chest'].includes(s.t))continue;const d=Math.hypot(s.x-P.x,s.z-P.z);if(d<2.4&&Math.abs(s.y-P.y)<1.5&&fr(s.x,s.z)<1.1&&(!b||d<b.d))b={d,s}}if(b){const s=b.s;return s.t==='door'?{k:'door',o:s,l:s.open?'Tür schließen':'Tür öffnen'}:s.t==='bed'?{k:'bed',o:s,l:'Schlafen',h:1}:s.t==='chest'?{k:'box',o:s,l:'Truhe öffnen'}:{k:'craft',o:s,l:s.t==='fire'?'Kochen':s.t==='forge'?'Schmiede benutzen':'Werkbank benutzen'}}
     if(n){const K=NODE[n.kind],it=ITEMS[this.held]||{},ok=it.tool===K.tool&&(it.pow||0)>=(K.pow||0);return{k:'hint',o:n,l:K.name,s:ok?'Linke Maustaste':(K.pow>1?TIER[K.pow].n+(K.tool==='axe'?'axt':'picke'):K.tool==='axe'?'Axt':'Picke')+' benötigt',ok}}return null}
   interact(t){if(!t||this.rig.busy)return;const net=this.net?.active?this.net:null;switch(t.k){case'gate':this.emit('zone',()=>this.enterZone(t.o));break;case'leave':this.emit('zone',()=>this.leaveZone());break;case'rune':this.rune(t.o);break;case'revive':net?.mail(t.o.id,{k:'rv'});this.rig.play('gather');this.snd.play('ember');break;case'node':this.yawTo=Math.atan2(t.o.x-this.pos.x,t.o.z-this.pos.z);this.rig.play('gather',()=>{if(t.o.alive)this.harvest(t.o)},t.o.kind==='stick'||t.o.kind==='pebble'?1.6:1.15);break;
-    case'door':t.o.open=!t.o.open;this.snd.play('tuer');net?.door(t.o);break;case'craft':this.emit('openInv',t.o.t);break;
+    case'door':t.o.open=!t.o.open;this.snd.play('tuer');net?.door(t.o);break;case'box':this.snd.play('truhe');this.emit('openBox',t.o);break;case'craft':this.emit('openInv',t.o.t);break;
     case'loot':this.fx.chips(V(t.o.p.x,t.o.p.y+.4,t.o.p.z),t.o.K.hum?'fahl':'blood');if(net?.guest){net.to(0,{k:'lo',i:t.o.id});break}t.o.loot=false;t.o.lt=t.o.dead;this.spoils(t.o.kind);break;
     case'chest':if(net?.guest)net.to(0,{k:'ch',i:t.o.id});else if(net)net.chest(t.o.id,0);else this.openChest(t.o,true);break;
     case'bed':this.bedPos=[t.o.x,t.o.y,t.o.z];if(this.atmo.nightF<.4){this.emit('msg','Wiederkehrpunkt gesetzt. Schlafen kannst du erst bei Nacht.');break}if(this.combat>0){this.emit('msg','Feinde sind in der Nähe.');break}net?net.sleep():this.emit('sleep');break;
@@ -111,10 +128,10 @@ export class Game{
   buildTick(){const b=this.build;if(!b.sel){b.ghost(null);return}if(b.sel==='remove'){b.ghost(null);this.rem=b.look(this.ray,this.pos);if(this.rem){this.rem.m.traverse(o=>{});b.ghost({t:this.rem.t,x:this.rem.x,y:this.rem.y,z:this.rem.z,ry:this.rem.ry,valid:false})}return}this.cand=b.aim(b.sel,this.ray,this.pos,this.cy);b.ghost(this.cand)}
   /** Abriss samt Einsturz; das Material bekommt, wer abgerissen hat. */
   tearDown(s,by){const b=this.build;b.remove(s);const L=[s,...b.collapse()];if(this.net?.active)this.net.all({k:'bx',l:L.map(q=>q.id),by});this.rubble(L,by)}
-  rubble(L,by){const mine=by===(this.net?.id||0);L.forEach((q,i)=>{this.fx.drop(q);if(mine)for(const k in PIECES[q.t].in)this.give(k,Math.max(1,Math.floor(PIECES[q.t].in[k]*.7)),i>0);this.fx.burst(V(q.x,q.y+1,q.z),10,{life:1,sp:1.5,s0:.2,s1:.7,a:.2,c:[.3,.26,.22],jit:1.6})});if(L[0])this.sndAt('break',L[0],50)}
+  rubble(L,by){const mine=by===(this.net?.id||0);L.forEach((q,i)=>{this.fx.drop(q);if(mine)for(const k in PIECES[q.t].in)this.give(k,Math.max(1,Math.floor(PIECES[q.t].in[k]*.7)),i>0);this.fx.burst(V(q.x,q.y+1,q.z),10,{life:1,sp:1.5,s0:.2,s1:.7,a:.2,c:[.3,.26,.22],jit:1.6})});if(L[0])this.sndAt('break',L[0],50);this.emit('inv')}
   /** Bauteil setzen, eigenes oder das eines Mitspielers. */
   putPiece(c,by=0){const d=PIECES[c.t],s=this.build.place(c);this.pieceFx(s);this.built[s.t]=(this.built[s.t]||0)+1;this.sndAt('build',s,45);this.fx.burst(V(s.x,s.y+(d.edge?1:.2),s.z),12,{life:.9,sp:1.4,s0:.14,s1:.55,a:.2,drag:1,c:[.32,.28,.23],jit:2});if(this.net?.host&&this.net.active)this.net.placed(s,c.neu,by);this.emit('inv');this.emit('quest');return s}
-  placePiece(){const b=this.build;if(b.sel==='remove'){const s=this.rem;if(!s)return;if(this.net?.guest&&this.net.active)this.net.to(0,{k:'br',i:s.id});else this.tearDown(s,0);return}
+  placePiece(){const b=this.build;if(b.sel==='remove'){const s=this.rem;if(!s)return;if(s.box?.some(Boolean)){this.snd.play('no');this.emit('msg','Leere zuerst die Truhe.');return}if(this.net?.guest&&this.net.active)this.net.to(0,{k:'br',i:s.id});else this.tearDown(s,0);return}
     const c=this.cand;if(!c||!c.valid){this.snd.play('no');this.emit('msg',c&&!PIECES[b.sel].free&&!PIECES[b.sel].cell?'Hier fehlt eine Stütze.':'Hier kannst du nicht bauen.');return}const d=PIECES[b.sel];if(!this.can(d.in)){this.snd.play('no');this.emit('msg','Dir fehlen Baustoffe.');return}
     for(const k in d.in)this.take(k,d.in[k]);if(d.free)c.free=1;if(!this.rig.busy)this.rig.play('build');if(this.net?.guest&&this.net.active)this.net.build(c);else this.putPiece(c,0)}
   shoot(){const k=this.drawT;if(!this.count('arrow')){this.emit('msg','Keine Pfeile mehr.');return}if(k<.35)return;this.take('arrow',1);this.snd.play('bow');const d=this.ray.direction.clone(),o=V(this.pos.x,this.pos.y+1.5*this.ch.scale.y,this.pos.z).add(V(Math.sin(this.yaw)*.6,0,Math.cos(this.yaw)*.6));const tg=this.ray.origin.clone().addScaledVector(d,this.aimDist||40);const m=model('arrow1');m.position.copy(o);this.scene.add(m);const v=tg.sub(o).normalize().multiplyScalar(lerp(16,46,k));v.y+=clamp((this.aimDist||40)*.055,0,1.8)*k;this.arrows.push({m,v,t:0,k,dmg:ITEMS[this.held]?.dmg});this.net?.arrow(o,v,k)}
@@ -173,7 +190,7 @@ export class Game{
     // Pfeile
     for(const a of this.arrows){a.t+=dt;if(a.stuck){if(a.t>45){this.scene.remove(a.m);a.done=true}else if(!a.ghost&&a.stuck!==2&&a.m.position.distanceTo(P)<1.5){this.give('arrow',1);this.snd.play('pick');this.scene.remove(a.m);a.done=true}continue}const st=a.v.length()*dt,d=a.v.clone().normalize();let hit=false;for(const b of this.beasts){if(b.dead)continue;const l=b.K.l*.5,cy=Math.sin(b.yaw),cx=Math.cos(b.yaw);for(const[k,h,r]of b.K.hum?[[0,.58,.42*b.K.sc],[0,.93,.22*b.K.sc]]:[[-.5,.72,.36],[.35,.76,.38],[1.25,1.0,.26]]){const q=V(b.p.x+cy*l*k,b.p.y+b.K.h*h,b.p.z+cx*l*k).sub(a.m.position),t=clamp(q.dot(d),0,st);if(q.addScaledVector(d,-t).length()<r){const crit=(k>1||b.K.hum&&h>.9)||b.st==='idle'&&b.alert<.5;if(!a.ghost)this.hitBeast(b,(a.dmg||ITEMS.bow.dmg)*lerp(.45,1,a.k)*(crit?1.6:1),P,crit);this.scene.remove(a.m);a.done=hit=true;break}}if(hit)break}if(hit)continue;
       const f=this.sol.ray(a.m.position,d,st+.05);a.m.position.addScaledVector(d,Math.min(st,f));a.m.quaternion.setFromUnitVectors(V(0,0,1),d);let tr=false;this.flora.near(a.m.position.x,a.m.position.z,3,n=>{if(n.r&&Math.hypot(n.x-a.m.position.x,n.z-a.m.position.z)<n.r)tr=true});if(f<st||tr||a.t>8){a.stuck=1;a.t=0;this.sndAt('pfeil',a.m.position,35)}a.v.y-=9.8*dt}this.arrows=this.arrows.filter(a=>!a.done);
-    for(const s of this.build.list)if(s.t==='door'){const l=s.m.userData.leaf;l.rotation.y=damp(l.rotation.y,s.open?-1.75:0,9,dt)}for(const c of this.places.chests)if(c.open)c.lid.rotation.x=damp(c.lid.rotation.x,-1.9,5,dt)
+    for(const s of this.build.list)if(s.t==='door'){const l=s.m.userData.leaf;l.rotation.y=damp(l.rotation.y,s.open?-1.75:0,9,dt)}else if(s.t==='chest'){const l=s.m.userData.lid;l.rotation.x=damp(l.rotation.x,s===this.boxOpen?-1.5:0,7,dt)}for(const c of this.places.chests)if(c.open)c.lid.rotation.x=damp(c.lid.rotation.x,-1.9,5,dt)
     A[15]=damp(A[15],this.fahlLevel,.35,dt)}
   /** Kamera: Schulterblick mit Kollision. */
   camera(dt,cam){const P=this.pos,aim=this.rig.bow>.3,bd=!!this.build.sel;const H=this.look.height;this.sh=damp(this.sh,aim?.62:bd?.7:.42,8,dt);this.dist=damp(this.dist,aim?1.9:bd?5.4:(this.zoom||4.1)+(this.rig.spd>4.5?.4:0),6,dt);const tf=(this.baseFov||62)+(this.rig.spd>4.8?5:0)-(aim?10+(this.drawT||0)*6:0);cam.fov=damp(cam.fov,tf,6,dt);cam.updateProjectionMatrix();

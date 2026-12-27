@@ -5,13 +5,13 @@
 import * as THREE from 'three';
 import {V,clamp,damp,angDiff} from './core.js';
 import {NODE} from './flora.js';
-import {ITEMS,SETS,SLOTS,model,mount} from './items.js';
+import {ITEMS,SETS,SLOTS,model,mount,stow,shift,cleanBox,stack} from './items.js';
 import {KINDS,FACTS,kindOf} from './foes.js';
 import {PIECES} from './build.js';
 import {ORIGINS} from './game.js';
 import {buildHumanoid,setGear,DEFAULT_LOOK,HAIRS,BEARDS,PAINTS,OUTFITS} from './humanoid.js';
 
-const VER=2,PRE='fahlgrund-koop-',ABC='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',MAX=4,HZ=15;
+const VER=3,PRE='fahlgrund-koop-',ABC='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',MAX=4,HZ=15;
 const ACTS=['swing','swing2','swing3','punch','chop','mine','gather','eat','build'],HOLD=['hammer',...Object.keys(ITEMS).filter(k=>ITEMS[k].hold)];
 const wx=x=>num(x,-640,4400);
 const cleanGear=q=>{const o={};if(q&&typeof q==='object')for(const k of SLOTS)if(Object.hasOwn(SETS,q[k]))o[k]=q[k];return o};
@@ -155,11 +155,21 @@ export class Net{
   placed(s,neu,by){this.all({k:'bs',s:{...s},F:neu?this.g.build.frames[s.f]:undefined,by})}
   g_bs(m){const g=this.g,s=m.s;if(!okPiece(s)||!Number.isInteger(s.id))return;if(m.F&&okFrame(m.F)&&s.f>=0&&s.f<=g.build.frames.length+50){while(g.build.frames.length<s.f)g.build.frames.push({x:0,y:-99,z:0,ry:0});g.build.frames[s.f]={...m.F}}if(!PIECES[s.t].free&&!g.build.frames[s.f])return;g.putPiece({...s,free:PIECES[s.t].free},m.by)}
   g_bn(m){const g=this.g;if(!Object.hasOwn(PIECES,m.t))return;for(const k in PIECES[m.t].in)g.give(k,PIECES[m.t].in[k],true);g.snd.play('no');g.emit('msg','Hier war schon jemand schneller. Du bekommst das Material zurück.')}
-  h_br(m,id){const s=this.g.build.list.find(s=>s.id===m.i),a=this.av.get(id);if(s&&a&&Math.hypot(s.x-a.pos.x,s.z-a.pos.z)<14)this.g.tearDown(s,id)}
+  h_br(m,id){const s=this.g.build.list.find(s=>s.id===m.i),a=this.av.get(id);if(s&&!s.box?.some(Boolean)&&a&&Math.hypot(s.x-a.pos.x,s.z-a.pos.z)<14)this.g.tearDown(s,id)}
   g_bx(m){if(!Array.isArray(m.l))return;const L=m.l.map(i=>this.g.build.list.find(s=>s.id===i)).filter(Boolean);for(const s of L)this.g.build.remove(s);this.g.rubble(L,m.by)}
   door(s){this.tell({k:'dr',i:s.id,o:s.open?1:0})}
   dr(m){const s=this.g.build.list.find(s=>s.id===m.i&&s.t==='door');if(s){s.open=!!m.o;this.g.sndAt('tuer',s,25)}}
   h_dr(m,id){this.dr(m);this.all(m,id)}g_dr(m){this.dr(m)}
+  // Gebaute Truhen: hinein, heraus, verschieben, vernichten. Was nicht passt, geht zurück.
+  boxOf(m,id){const a=this.av.get(id),s=this.g.build.list.find(s=>s.id===m.i&&s.t==='chest');return a&&s&&Math.hypot(s.x-a.pos.x,s.z-a.pos.z)<8?s:null}
+  h_xi(m,id){if(!Object.hasOwn(ITEMS,m.id)||!Number.isInteger(m.n)||m.n<1)return;const s=this.boxOf(m,id),n=Math.min(m.n,stack(m.id)),r=s?stow(s.box,m.id,n,num(m.at,-1,99,-1)|0):n;if(r)this.to(id,{k:'xr',id:m.id,n:r});if(s&&r<n)this.g.boxNew(s)}
+  part(m,id){const s=this.boxOf(m,id),q=Number.isInteger(m.j)&&s?.box[m.j];if(!q||q.id!==m.id||!Number.isInteger(m.n)||m.n<1)return 0;const n=Math.min(m.n,q.n);q.n-=n;if(!q.n)s.box[m.j]=null;this.g.boxNew(s);return n}
+  h_xo(m,id){const n=this.part(m,id);if(n)this.to(id,{k:'xg',i:m.i,id:m.id,n,at:num(m.at,-1,99,-1)|0})}
+  h_xd(m,id){this.part(m,id)}
+  h_xm(m,id){const s=this.boxOf(m,id);if(!s||![m.a,m.b].every(x=>Number.isInteger(x)&&x>=0&&x<s.box.length))return;shift(s.box,m.a,m.b);this.g.boxNew(s)}
+  g_xb(m){const s=this.g.build.list.find(s=>s.id===m.i&&s.t==='chest');if(s){s.box=cleanBox(m.b);this.g.emit('inv')}}
+  g_xr(m){if(!Object.hasOwn(ITEMS,m.id))return;stow(this.g.inv,m.id,num(m.n,1,60,1)|0);this.g.emit('inv');this.g.emit('msg','Die Truhe ist voll.')}
+  g_xg(m){if(!Object.hasOwn(ITEMS,m.id))return;const r=stow(this.g.inv,m.id,num(m.n,1,60,1)|0,num(m.at,-1,99,-1)|0);if(r)this.to(0,{k:'xi',i:m.i,id:m.id,n:r,at:-1});this.g.emit('inv')}
   // Truhen, Esche, Schlaf
   h_ch(m,id){this.chest(m.i,id)}
   chest(i,by){const c=this.g.places.chests.find(c=>c.id===i);if(!c||c.open)return;this.all({k:'co',i,by});this.g.openChest(c,by===this.id)}
