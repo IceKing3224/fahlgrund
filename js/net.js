@@ -21,7 +21,7 @@ const newCode=()=>Array.from(crypto.getRandomValues(new Uint8Array(5)),x=>ABC[x%
 /** Aussehen aus fremder Hand: nur bekannte Felder mit erlaubten Werten. */
 export function cleanLook(l){l=l&&typeof l==='object'?l:{};const o={...DEFAULT_LOOK};
   for(const k of['build','statur','face','jaw','cheek','brow','nose','noseW','lips','eyes','ears'])o[k]=num(l[k],0,1,o[k]);
-  o.height=num(l.height,.92,1.08,1);for(const k of['scar','hood','cloak'])o[k]=l[k]?1:0;
+  o.form=l.form==='f'?'f':'m';o.height=num(l.height,.92,1.08,1);for(const k of['scar','hood','cloak'])o[k]=l[k]?1:0;
   for(const k of['skin','eyeColor','hairColor','paintColor','c1','c2'])if(/^#[0-9a-f]{6}$/i.test(l[k]))o[k]=l[k];
   for(const[k,L]of[['hair',HAIRS],['beard',BEARDS],['paint',PAINTS],['outfit',OUTFITS]])if(L.some(x=>x[0]===l[k]))o[k]=l[k];
   if(Object.hasOwn(ORIGINS,l.origin))o.origin=l.origin;o.name=text(l.name,18)||'Namenlos';return o}
@@ -31,7 +31,7 @@ const okFrame=F=>F&&['x','y','z','ry'].every(k=>Number.isFinite(F[k]));
 /** Figur eines Mitspielers. */
 class Avatar{
   constructor(g,id,look){this.g=g;this.id=id;this.look=cleanLook(look);this.name=this.look.name;this.ch=buildHumanoid(this.look,{detail:.6});this.rig=this.ch.userData.rig;g.scene.add(this.ch);this.pos=g.places.spawn.clone();this.t=this.pos.clone();this.v=V();this.yaw=this.ty=0;this.fl=1;this.pitch=0;this.draw=0;this.hold=null;this.act=-1;this.hp=1;this.tools={};this.rollT=0;this.deadT=0;this.fresh=true;this.seen=performance.now();
-    this.rig.foot=run=>{if(this.d<16)g.snd.play(run>.5?'run':'step')}}
+    this.rig.foot=run=>{if(this.d<16)g.snd.play(run>.5?'run':'step',{at:this.pos,surf:g.surfAt(this.pos)})}}
   get dead(){return!!(this.fl&16)}get crouching(){return!!(this.fl&2)}get asleep(){return!!(this.fl&32)}get spd(){return this.rig.spd}get origin(){return this.look.origin}
   /** Bewegungsdaten: x,y,z,Blick,vx,vz,Schalter,Neigung,Spannung,Handlungszähler,Handlung,Hand,Leben */
   pose(a){if(!Array.isArray(a))return;const f=num(a[6],0,255)|0;this.t.set(num(a[0],-300,300),num(a[1],-50,300),num(a[2],-300,300));this.ty=num(a[3],-1e5,1e5);this.v.set(num(a[4],-20,20),0,num(a[5],-20,20));if(f&8&&!(this.fl&8))this.rollT=.58;if(!(f&16))this.deadT=0;this.fl=f;this.pitch=num(a[7],-1.5,1.5);this.draw=num(a[8],0,1);const s=num(a[9],0,1e9);if(s!==this.act){if(this.act>=0&&ACTS[a[10]])this.rig.play(ACTS[a[10]],null,1);this.act=s}this.hold=HOLD[a[11]]||null;this.hp=num(a[12],0,1);if(this.fresh){this.pos.copy(this.t);this.yaw=this.ty;this.fresh=false}this.seen=performance.now()}
@@ -148,7 +148,7 @@ export class Net{
   h_br(m,id){const s=this.g.build.list.find(s=>s.id===m.i),a=this.av.get(id);if(s&&a&&Math.hypot(s.x-a.pos.x,s.z-a.pos.z)<14)this.g.tearDown(s,id)}
   g_bx(m){if(!Array.isArray(m.l))return;const L=m.l.map(i=>this.g.build.list.find(s=>s.id===i)).filter(Boolean);for(const s of L)this.g.build.remove(s);this.g.rubble(L,m.by)}
   door(s){this.tell({k:'dr',i:s.id,o:s.open?1:0})}
-  dr(m){const s=this.g.build.list.find(s=>s.id===m.i&&s.t==='door');if(s){s.open=!!m.o;this.g.sndAt('thud',s,25)}}
+  dr(m){const s=this.g.build.list.find(s=>s.id===m.i&&s.t==='door');if(s){s.open=!!m.o;this.g.sndAt('tuer',s,25)}}
   h_dr(m,id){this.dr(m);this.all(m,id)}g_dr(m){this.dr(m)}
   // Truhen, Esche, Schlaf
   h_ch(m,id){this.chest(m.i,id)}

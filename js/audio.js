@@ -1,31 +1,37 @@
-// Klang: komplett synthetisch über WebAudio
+// Klang: berechnete Geräusche, Musikstücke je Ort und Lage, Umgebung und Raumhall
+import {clamp} from './core.js';
+const FX='snd/fx',MUS='snd/',pick=a=>a[Math.random()*a.length|0];
+// Lautstärke je Geräusch, Streuung der Tonhöhe, Anteil Hall
+const MIX={ui:[.5,0,0],hover:[.35,0,0],auf:[.6,0,0],zu:[.6,0,0],no:[.6,0,0],quest:[.9,0,0],stufe:[1,0,0],entdeckt:[.9,0,0],death:[1,0,.2],ember:[1,0,.2],pick:[.7,.08,0],swing:[.55,.1,.05],chop:[.85,.07,.35],mine:[.7,.05,.4],fall:[1,.05,.4],howl:[.5,.05,.6],vogel:[.35,.06,.5],kraehe:[.35,.06,.5],eule:[.4,.03,.5],tropf:[.4,.2,.9],boss:[1,.04,.5],beben:[1,.05,.4]};
+const ALT={growl:'growl',step:0,run:0,splash:'s_wasser'};
 export class Sound{
-  constructor(){this.vol=.7;this.ctx=null}
-  start(){if(this.ctx){this.ctx.resume?.();return}try{const C=this.ctx=new(window.AudioContext||window.webkitAudioContext)();const m=this.master=C.createGain();m.gain.value=this.vol;const cp=C.createDynamicsCompressor();m.connect(cp);cp.connect(C.destination);
-      const n=C.sampleRate*3,b=this.noise=C.createBuffer(1,n,C.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;
-      // Hall
-      const ir=C.createBuffer(2,C.sampleRate*2.6,C.sampleRate);for(let c=0;c<2;c++){const q=ir.getChannelData(c);for(let i=0;i<q.length;i++)q[i]=(Math.random()*2-1)*Math.pow(1-i/q.length,2.8)}this.rev=C.createConvolver();this.rev.buffer=ir;const rg=C.createGain();rg.gain.value=.45;this.rev.connect(rg);rg.connect(m);
-      const loop=(f,q,g,type='lowpass')=>{const s=C.createBufferSource();s.buffer=b;s.loop=true;const l=C.createBiquadFilter();l.type=type;l.frequency.value=f;l.Q.value=q;const a=C.createGain();a.gain.value=g;s.connect(l);l.connect(a);a.connect(m);s.start(0,Math.random()*2);return{l,a}};
-      this.wind=loop(320,1.2,.05);this.wind2=loop(900,4,.008,'bandpass');this.rainS=loop(2600,.4,0,'highpass');this.fireS=loop(900,.7,0,'bandpass');
-      // Klangteppich: tiefe Quinten mit langsamem Wechsel
-      this.pad=C.createGain();this.pad.gain.value=.055;this.pad.connect(this.rev);this.pad.connect(m);this.v=[55,82.4,110,164.8].map((f,i)=>{const o=C.createOscillator(),o2=C.createOscillator(),l=C.createBiquadFilter(),g=C.createGain();o.type='sawtooth';o2.type='sawtooth';o.frequency.value=f;o2.frequency.value=f*1.004;l.type='lowpass';l.frequency.value=260;g.gain.value=.22/(1+i*.6);o.connect(l);o2.connect(l);l.connect(g);g.connect(this.pad);o.start();o2.start();return{o,o2,l,f}});this.nx=0;this.mel=C.currentTime+6}catch(e){this.ctx=null}}
-  setVol(v){this.vol=v;if(this.master)this.master.gain.value=v}
-  tick(t,s){const C=this.ctx;if(!C)return;const n=C.currentTime,S=(p,v)=>p.setTargetAtTime(v,n,.6);S(this.wind.a.gain,.03+.035*s.wind+.03*s.high);S(this.wind.l.frequency,240+180*s.wind);S(this.wind2.a.gain,.004+.012*Math.max(0,s.wind-.7));S(this.rainS.a.gain,.05*s.rain);S(this.fireS.a.gain,.05*s.fire*(.5+Math.random()));S(this.pad.gain,(s.danger?.10:.05)*(s.menu?1.4:1));
-    if(n>this.nx){this.nx=n+13;const R=s.fahl?[46.2,69.3,98,155.6]:s.danger?[51.9,77.8,103.8,146.8]:[[55,82.4,110,164.8],[49,73.4,98,146.8],[43.6,65.4,110,130.8],[51.9,77.8,103.8,155.6]][Math.random()*4|0];this.v.forEach((o,i)=>{o.o.frequency.setTargetAtTime(R[i],n,2.5);o.o2.frequency.setTargetAtTime(R[i]*1.0045,n,2.5);o.l.frequency.setTargetAtTime(180+Math.random()*320,n,4)})}
-    if(n>this.mel){this.mel=n+3+Math.random()*9;const f=[220,261.6,293.7,329.6,392,440][Math.random()*6|0]*(s.fahl?.5:1);this.tone(f,2.8,.022,'sine',1);if(Math.random()<.4)this.tone(f*1.5,3.2,.012,'sine',1,.35)}
-    if(s.night&&Math.random()<.0009)this.howl()}
-  tone(f,d,g,type='sine',wet=0,dl=0,f2=0){const C=this.ctx;if(!C)return;const t=C.currentTime+dl,o=C.createOscillator(),a=C.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);a.gain.setValueAtTime(0,t);a.gain.linearRampToValueAtTime(g,t+Math.min(.02,d*.1));a.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(a);a.connect(this.master);if(wet)a.connect(this.rev);o.start(t);o.stop(t+d+.1)}
-  hit(f,q,d,g,type='bandpass',dl=0,wet=0,f2=0){const C=this.ctx;if(!C)return;const t=C.currentTime+dl,s=C.createBufferSource(),l=C.createBiquadFilter(),a=C.createGain();s.buffer=this.noise;l.type=type;l.frequency.setValueAtTime(f*(.92+Math.random()*.16),t);if(f2)l.frequency.exponentialRampToValueAtTime(f2,t+d);l.Q.value=q;a.gain.setValueAtTime(g,t);a.gain.exponentialRampToValueAtTime(.0001,t+d);s.connect(l);l.connect(a);a.connect(this.master);if(wet)a.connect(this.rev);s.start(t,Math.random()*2);s.stop(t+d+.05)}
-  howl(){this.tone(310,2.6,.02,'triangle',1,0,420);this.tone(420,1.9,.014,'triangle',1,1.4,280)}
-  play(n){switch(n){
-    case'step':this.hit(260,.8,.09,.10);this.hit(1700,.5,.06,.022);break;case'run':this.hit(210,.8,.10,.16);this.hit(1900,.5,.07,.035);break;
-    case'chop':this.hit(420,2,.12,.7,'bandpass',0,1);this.tone(130,.14,.3,'triangle',0,0,70);this.hit(2300,1,.05,.2);break;case'mine':this.tone(1850,.18,.07,'square',1);this.tone(2790,.12,.04,'sine',1);this.hit(900,1,.09,.5,'bandpass',0,1);break;
-    case'fall':this.hit(500,.7,1.6,.35,'bandpass',0,1,140);this.hit(130,.8,.7,.9,'lowpass',1.45,1);break;case'swing':this.hit(700,1.4,.18,.13,'bandpass',0,0,1900);break;
-    case'flesh':this.hit(330,1,.13,.6);this.tone(95,.14,.35,'sine',0,0,50);break;case'hurt':this.tone(185,.22,.13,'sawtooth',0,0,110);this.hit(300,1,.15,.4);break;
-    case'pick':this.hit(2100,.8,.09,.12);this.tone(520,.09,.035,'sine',0,.05);this.tone(780,.12,.03,'sine',0,.10);break;case'craft':this.hit(1200,3,.05,.35);this.hit(1100,3,.05,.35,'bandpass',.16);this.tone(440,.5,.05,'triangle',1,.3);this.tone(660,.7,.04,'triangle',1,.38);break;
-    case'build':this.hit(520,2,.09,.6);this.hit(560,2,.09,.5,'bandpass',.17);this.tone(105,.16,.2,'sine');break;case'break':this.hit(380,1,.35,.5,'bandpass',0,1);break;
-    case'bow':this.tone(190,.20,.12,'triangle',0,0,120);this.hit(1500,2,.12,.16,'bandpass',0,0,500);break;case'thud':this.hit(480,2,.08,.45);break;case'draw':this.hit(420,6,.5,.05,'bandpass',0,0,700);break;
-    case'eat':for(let i=0;i<3;i++)this.hit(900,1.5,.07,.13,'bandpass',i*.2);break;case'ui':this.tone(620,.05,.025,'triangle');break;case'no':this.tone(150,.16,.07,'square');break;
-    case'quest':[220,329.6,440,659.3].forEach((f,i)=>this.tone(f,2.2,.06,'triangle',1,i*.13));break;case'growl':this.hit(150,5,.6,.5,'bandpass',0,1,95);this.tone(72,.6,.13,'sawtooth',0,0,55);break;
-    case'deer':this.tone(520,.35,.05,'sawtooth',1,0,310);break;case'boar':this.hit(240,7,.28,.6);this.hit(210,7,.22,.5,'bandpass',.24);break;case'husk':this.hit(420,9,.9,.3,'bandpass',0,1,190);this.tone(98,.9,.05,'sawtooth',1,0,62);break;case'splash':this.hit(900,.5,.35,.28,'bandpass',0,0,400);break;case'death':this.tone(110,3,.2,'sawtooth',1,0,41);break;case'ember':this.tone(82,4,.2,'sawtooth',1,0,165);[329.6,440,554.4,659.3].forEach((f,i)=>this.tone(f,4,.06,'sine',1,.5+i*.3));break}}
+  constructor(){this.vol=.7;this.mus=.7;this.ctx=null;this.buf={};this.tracks=new Map();this.cur=null;this.rest=0;this.hold=0;this.surf='gras';this.form='m';this.L={x:0,z:0,yaw:0};this.last={}}
+  start(){if(this.ctx){this.ctx.resume?.();return}try{const C=this.ctx=new(window.AudioContext||window.webkitAudioContext)(),G=(v,to)=>{const g=C.createGain();g.gain.value=v;g.connect(to);return g};
+      const lim=C.createDynamicsCompressor();lim.threshold.value=-10;lim.ratio.value=8;lim.knee.value=8;lim.attack.value=.004;lim.release.value=.22;lim.connect(C.destination);this.master=G(this.vol,lim);this.sfx=G(1,this.master);this.amb=G(.9,this.master);this.music=G(this.mus,this.master);
+      const ir=C.createBuffer(2,C.sampleRate*2.8,C.sampleRate);for(let c=0;c<2;c++){const q=ir.getChannelData(c);let l=0;for(let i=0;i<q.length;i++){const f=i/q.length;l+=(Math.random()*2-1-l)*(.75-.62*f);q[i]=l*Math.exp(-6.5*f)*Math.min(1,i/900)*.6}}
+      const rv=C.createConvolver();rv.buffer=ir;this.rev=G(.55,rv);this.wet=G(.5,this.sfx);rv.connect(this.wet);this.load()}catch(e){console.warn('Kein Ton:',e);this.ctx=null}}
+  async load(){const C=this.ctx;try{const[idx,raw]=await Promise.all([fetch(FX+'.json').then(r=>r.json()),fetch(FX+'.flac').then(r=>r.arrayBuffer())]);const all=await C.decodeAudioData(raw),src=all.getChannelData(0);
+      for(const k in idx)this.buf[k]=idx[k].map(([t,d])=>{const n=Math.max(1,d*all.sampleRate|0),b=C.createBuffer(1,n,all.sampleRate),o=t*all.sampleRate|0;b.copyToChannel(src.subarray(o,o+n),0);return b});
+      this.loops={};for(const k of['wind','regen','feuer','wasser','grillen','froesche','hoehle','lava','sturm']){if(!this.buf[k])continue;const s=C.createBufferSource(),g=C.createGain();s.buffer=this.buf[k][0];s.loop=true;g.gain.value=0;s.connect(g);g.connect(this.amb);s.start(0,Math.random()*8);this.loops[k]=g}}catch(e){console.warn('Geräusche fehlen',e)}}
+  setVol(v,m=this.mus){this.vol=v;this.mus=m;if(this.master){const t=this.ctx.currentTime;this.master.gain.setTargetAtTime(v,t,.05);this.music.gain.setTargetAtTime(m,t,.05)}}
+  /** n: Name; o.at: Ort in der Welt, sonst mittig; o.vol, o.rate, o.dl (Verzögerung) */
+  play(n,o={}){const C=this.ctx;if(!C)return;let v=1;if(n==='step'||n==='run'){v=n==='run'?.75:.42;n='s_'+(o.surf||this.surf)}else if(n==='hurt')n='hurt_'+(o.form||this.form);else if(n==='husk'&&!this.buf.husk)return;n=ALT[n]||n;const L=this.buf[n];if(!L)return;
+    const M=MIX[n]||[.8,.07,.12];let i=Math.random()*L.length|0;if(L.length>1&&i===this.last[n])i=(i+1)%L.length;this.last[n]=i;const s=C.createBufferSource(),g=C.createGain(),t=C.currentTime+(o.dl||0);s.buffer=L[i];s.playbackRate.value=(o.rate||1)*(1+(Math.random()*2-1)*M[1]);v*=M[0]*(o.vol??1);let out=s,pan=0;
+    if(o.at){const dx=o.at.x-this.L.x,dz=o.at.z-this.L.z,d=Math.hypot(dx,dz);v*=1/(1+(d/9)**2*.9);if(v<.004)return;pan=clamp((dx*Math.cos(this.L.yaw)-dz*Math.sin(this.L.yaw))/Math.max(d,2.5),-1,1)*.8;if(d>8){const f=C.createBiquadFilter();f.type='lowpass';f.frequency.value=Math.max(700,14000*Math.exp(-d/26));out.connect(f);out=f}}
+    g.gain.value=v;out.connect(g);if(pan&&C.createStereoPanner){const p=C.createStereoPanner();p.pan.value=pan;g.connect(p);p.connect(this.sfx)}else g.connect(this.sfx);const w=M[2]+(this.cave||0)*.7;if(w>.01){const q=C.createGain();q.gain.value=w;g.connect(q);q.connect(this.rev)}s.start(t);return s}
+  // ---- Musik: ein Stück spielt, danach darf die Landschaft allein klingen
+  async fetchTrack(k){if(this.tracks.has(k))return this.tracks.get(k);const p=fetch(MUS+k+'.mp3').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>this.ctx.decodeAudioData(b));this.tracks.set(k,p);p.catch(()=>this.tracks.delete(k));if(this.tracks.size>4)for(const q of this.tracks.keys())if(q!==k&&q!==this.cur?.k){this.tracks.delete(q);break}return p}
+  async to(k,fade=2.5){if(this.want===k)return;this.want=k;const C=this.ctx,old=this.cur;this.cur=null;if(old){const t=C.currentTime;old.g.gain.cancelScheduledValues(t);old.g.gain.setValueAtTime(old.g.gain.value,t);old.g.gain.linearRampToValueAtTime(0,t+fade);old.s.stop(t+fade+.1)}if(!k)return;let b;try{b=await this.fetchTrack(k)}catch{return}if(this.want!==k)return;
+    const s=C.createBufferSource(),g=C.createGain(),t=C.currentTime;s.buffer=b;s.loop=true;s.loopStart=.5;s.loopEnd=b.duration-.5;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(1,t+(LOUD.has(k)?.5:fade*1.2));s.connect(g);g.connect(this.music);s.start(t,.5);this.cur={k,s,g,end:t+b.duration-1}}
+  tick(dt,s){const C=this.ctx;if(!C)return;const n=C.currentTime;if(s.cam)this.L=s.cam;this.cave=s.cave?1:0;const l=this.loops;
+    if(l){const S=(k,v,q=.8)=>l[k]?.gain.setTargetAtTime(v,n,q),o=s.cave?0:1;S('wind',o*(.10+.16*s.wind+.22*s.high)*(s.bio==='frost'?.6:1));S('sturm',o*(s.bio==='frost'?.10+.16*s.wind:0));S('regen',o*.42*s.rain);S('feuer',.55*s.fire,.3);S('wasser',o*.5*(s.water||0));S('grillen',o*(s.night&&!s.rain&&s.bio==='wald'&&!s.fahl?.10:0),2);S('froesche',o*(s.bio==='moor'?s.night?.30:.12:0),2);S('hoehle',s.cave?.5:s.fahl?.22:0);S('lava',s.lava||0)}
+    if(!s.menu&&!s.cave&&this.buf.vogel){if(s.bio==='wald'&&!s.night&&!s.fahl&&s.rain<.3&&Math.random()<dt*.22)this.far('vogel');if(s.bio==='moor'&&Math.random()<dt*.05)this.far('kraehe');if(s.night&&!s.fahl&&s.bio!=='glut'){if(Math.random()<dt*.02)this.far('eule');if(Math.random()<dt*.014)this.far('howl',55)}}
+    if(s.cave&&Math.random()<dt*.35)this.far('tropf',7);
+    let k=s.track;if(k===undefined)k=s.menu?'titel':s.boss?'boss':s.danger?'kampf':s.cave?'tiefe':s.fahl?'fahl':s.bio!=='wald'?s.bio:s.night?'nacht':'wald';
+    if(LOUD.has(k)){this.hold=5;this.rest=0}else if(this.hold>0&&LOUD.has(this.want)){this.hold-=dt;k=this.want}
+    if(this.rest>0){this.rest-=dt;if(!LOUD.has(k)&&k!=='titel'&&k===this.lastK)return void this.to(null,4)}
+    if(this.cur&&this.cur.k===k&&!LOUD.has(k)&&k!=='titel'&&n>this.cur.end-5){this.rest=35+Math.random()*50;this.lastK=k;return}
+    if(k!==this.lastK)this.rest=0;this.lastK=k;this.to(k,LOUD.has(this.want)?3.5:LOUD.has(k)?1.2:4)}
+  far(k,r=22){const a=Math.random()*6.28,d=r*(.4+Math.random()*.6);this.play(k,{at:{x:this.L.x+Math.cos(a)*d,z:this.L.z+Math.sin(a)*d}})}
 }
+const LOUD=new Set(['kampf','boss']);

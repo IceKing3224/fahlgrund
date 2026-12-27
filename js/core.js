@@ -18,7 +18,7 @@ export function noise3(x,y,z){const i=Math.floor(x),j=Math.floor(y),k=Math.floor
 
 // ---- Texturen -------------------------------------------------------------
 export const tex={};
-const NAMES=['grass','forest','rock','dirt','bark','wood','brick','cloth','leather','shingle','fur'];
+const NAMES=['grass','forest','rock','dirt','bark','wood','brick','cloth','leather','shingle','fur','snow','ash','mud'];
 async function loadTex(name,srgb,clampEdge){
   const t=new THREE.Texture();t.colorSpace=srgb?THREE.SRGBColorSpace:THREE.NoColorSpace;
   if(!clampEdge)t.wrapS=t.wrapT=THREE.RepeatWrapping;
@@ -29,7 +29,7 @@ async function loadTex(name,srgb,clampEdge){
   t.needsUpdate=true;return t}
 export async function loadTextures(progress){
   const jobs=[];for(const n of NAMES)jobs.push([n,n+'.jpg',1],[n+'N',n+'_n.jpg',0]);
-  for(const n of['fir','leaves','fern'])jobs.push([n,n+'.png',1,1]);
+  for(const n of['fir','leaves','leaves2','leaves3','fern'])jobs.push([n,n+'.png',1,1]);
   let done=0;await Promise.all(jobs.map(async([k,f,s,c])=>{tex[k]=await loadTex(f,s,c);progress(++done/jobs.length)}))}
 
 // ---- Material-Helfer ------------------------------------------------------
