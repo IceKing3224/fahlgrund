@@ -37,11 +37,11 @@ export async function loadTextures(progress){
 export function patch(mat,key,fn){const prev=mat.onBeforeCompile,pk=mat.userData.pk||'';mat.userData.pk=pk+'|'+key;
   mat.onBeforeCompile=(s,r)=>{prev.call(mat,s,r);fn(s)};mat.customProgramCacheKey=()=>mat.userData.pk;return mat}
 /** Triplanar texturiertes Standardmaterial; funktioniert statisch, instanziert und mit Skelett. */
-export function triMat({map,scale=1,world=false,moss=0,bump=1,stretch=null,rim=0,...p}){
+export function triMat({map,scale=1,world=false,moss=0,bump=1,stretch=null,rim=0,up=0,...p}){
   const m=new THREE.MeshStandardMaterial({roughness:.9,metalness:0,...p});
   const u={tA:{value:tex[map]},tN:{value:tex[map+'N']},tM:{value:tex.grass},uTri:{value:new THREE.Vector4(scale,bump,moss,rim)}};
   m.userData.tri=u;
-  return patch(m,'tri'+(world?1:0)+(moss?1:0)+(rim?1:0),s=>{Object.assign(s.uniforms,u);
+  return patch(m,'tri'+(world?1:0)+(moss?1:0)+(rim?1:0)+(up?'u':''),s=>{Object.assign(s.uniforms,u);
     s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vTP;varying vec3 vTN;varying mat3 vTR;')
     .replace('#include <begin_vertex>',`#include <begin_vertex>
       {mat3 tr=mat3(1.);
@@ -59,10 +59,10 @@ export function triMat({map,scale=1,world=false,moss=0,bump=1,stretch=null,rim=0
       vTP=position;vTN=normal;vTR=normalMatrix*tr;`}}`);
     s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vTP;varying vec3 vTN;varying mat3 vTR;uniform sampler2D tA,tN,tM;uniform vec4 uTri;vec3 triN;')
     .replace('#include <map_fragment>',`{vec3 n0=normalize(vTN);vec3 w=pow(abs(n0),vec3(5.));w/=w.x+w.y+w.z;vec3 p=vTP*uTri.x;
-      vec2 ux=p.zy,uy=p.xz,uz=p.xy;
+      vec2 ux=${up?'p.yz':'p.zy'},uy=p.xz,uz=${up?'p.yx':'p.xy'};
       vec3 c=texture2D(tA,ux).rgb*w.x+texture2D(tA,uy).rgb*w.y+texture2D(tA,uz).rgb*w.z;
       vec2 a=(texture2D(tN,ux).xy*2.-1.)*w.x*uTri.y,b=(texture2D(tN,uy).xy*2.-1.)*w.y*uTri.y,d=(texture2D(tN,uz).xy*2.-1.)*w.z*uTri.y;
-      triN=normalize(n0+vec3(b.x+d.x,a.y+d.y,a.x+b.y));
+      triN=normalize(n0+${up?'vec3(b.x+d.y,a.x+d.x,a.y+b.y)':'vec3(b.x+d.x,a.y+d.y,a.x+b.y)'});
       ${moss?`float mo=smoothstep(.35,.85,triN.y+c.g*.5-.2)*min(uTri.z,1.);c=mix(c,texture2D(tM,uy*1.7).rgb*(uTri.z>1.?vec3(.72):vec3(.8,.85,.6)),mo);`:''}
       diffuseColor.rgb*=c;}`)
     .replace('#include <normal_fragment_maps>','normal=normalize(vTR*triN);\n#ifdef DOUBLE_SIDED\nnormal*=faceDirection;\n#endif')

@@ -2,6 +2,7 @@
 import {V,clamp,lerp} from './core.js';
 import {ITEMS} from './items.js';
 import {LIFE} from './build.js';
+import {PLACES,LANDS} from './terrain.js';
 const EDGE=['wall','window','door','gable'],TROPHY=['t_gruft','t_moor','t_frost','t_glut'];
 /** Fahlasche, die jede Stufe der Glut verlangt. */
 export const FEED=[2,4,6,8];
@@ -38,6 +39,15 @@ export const Zuflucht={
     if(!q)return Z.dead?[0,b.yaw,null]:[K.speed*.8,to,null];const tp=Math.atan2(q.x-b.p.x,q.z-b.p.z);if(this.gap(q,b.p)<K.r+.8){if(b.cd<0){b.cd=1.9+Math.random()*.8;const A=b.at={t:0,wall:tp};this.strikeAs(b,K.acts[0],()=>{A.done=1;if(this.build.list.includes(q))this.hurtPiece(q,K.dmg)})}return[0,tp,null]}return[K.speed*.8,tp,null]},
   /** Abstand eines Punktes zur Grundlinie eines Bauteils. */
   gap(s,p){const c=Math.cos(s.ry),n=Math.sin(s.ry),x=p.x-s.x,z=p.z-s.z;return Math.hypot(Math.max(0,Math.abs(x*c-z*n)-1.2),x*n+z*c,Math.max(0,Math.abs(s.y-p.y)-1.6)*2)},
+  /** Fern vom eigenen Lager bleibt niemand nachts lange allein. */
+  prowl(dt){const n=this.atmo.nightF||0;if(n<.3){for(const b of this.beasts)if(b.night&&!b.dead&&this.nearest(b.p).pos.distanceTo(b.p)>45){b.loot=false;b.dead=60;b.lt=0}return}if(n<.6||this.raid||this.quest<4)return;this.nightT=(this.nightT??50)-dt;if(this.nightT>0)return;this.nightT=70+Math.random()*60;if(this.beasts.filter(b=>b.night&&!b.dead).length>3)return;
+    for(const p of this.players()){const P=p.pos;if(p.dead||P.x>700||this.build.list.some(s=>s.t==='bed'&&Math.hypot(s.x-P.x,s.z-P.z)<32))continue;const kind={moor:'moorleiche',frost:'eiswolf',glut:'aschenhund'}[this.ter.bio(P.x,P.z)]||(Math.random()<.5?'wolf':'husk'),a=Math.random()*6.283;let c=0;for(let i=0;i<60&&c<2;i++){const q=a+(Math.random()-.5)*(.5+i*.1),d=34+Math.random()*10,x=P.x+Math.cos(q)*d,z=P.z+Math.sin(q)*d;if(!this.raidSpot(x,z)||Math.abs(this.ter.h(x,z)-P.y)>14)continue;const b=this.spawnBeast(kind,x,z);b.add=b.night=1;b.st='hunt';b.t=30;c++}if(c){if(p===this)this.emit('msg','Etwas folgt dir durch die Dunkelheit.');else this.net?.to(p.id,{k:'nt'})}}},
+  // ---- Reisen zwischen Feuern
+  /** Alle eigenen Feuer; dicht beieinander stehende zählen als eines. */
+  hearths(){const L=[];for(const s of this.build.list)if(s.t==='fire'&&!L.some(o=>Math.hypot(o.x-s.x,o.z-s.z)<15))L.push(s);const P=this.pos;return L.map(s=>{const d=Math.hypot(s.x-P.x,s.z-P.z);let n=null,m=110;for(const k in PLACES){const p=PLACES[k],e=Math.hypot(p.x-s.x,p.z-s.z);if(this.flags['p_'+k]&&e<m){m=e;n=p.name}}const b=this.ter.bio(s.x,s.z);return{s,d,n:n?`Feuer bei: ${n}`:`Feuer ${LANDS[b]?'im Gebiet '+LANDS[b].name:'in der Randmark'}`,w:['Norden','Nordosten','Osten','Südosten','Süden','Südwesten','Westen','Nordwesten'][Math.round(Math.atan2(s.x-P.x,-(s.z-P.z))/(Math.PI/4)+8)%8],fahl:s.y+1<this.fahlLevel}}).filter(o=>o.d>15).sort((a,b)=>a.d-b.d)},
+  /** Warum gerade keine Reise möglich ist, sonst leer. */
+  noTravel(){return this.zone?'Hier unten führt kein Weg zu einem Feuer.':!this.build.near('fire',this.pos,4.5)?'Dafür musst du an einem Feuer stehen.':this.combat>0?'Nicht im Kampf.':this.raid||this.raidAt?'Nicht, solange dein Zuhause angegriffen wird.':this.dead?'Du bist gefallen.':''},
+  travel(s){const w=this.noTravel();if(w||!this.build.list.includes(s)||s.t!=='fire'||s.y+1<this.fahlLevel){this.snd.play('no');this.emit('msg',w||'Dieses Feuer liegt im Fahl.');return false}this.snd.play('ember');this.emit('zone',()=>{if(this.dead||!this.build.list.includes(s))return;this.pos.copy(this.beside([s.x,s.y,s.z]));this.vel.set(0,0,0);this.sy=null;this.camSnap=true;this.flora.dirty=true;this.gr=true;this.yaw=Math.atan2(s.x-this.pos.x,s.z-this.pos.z);this.cy=this.yaw+Math.PI});return true},
   // ---- Schaden an Bauten
   hurtPiece(s,n){s.hp=(s.hp??LIFE[s.t])-n;if(s.hp<=0){if(s.t!=='spikes'&&this.pos.distanceTo(V(s.x,s.y,s.z))<40)this.emit('msg',`Ein Bauteil ist zerbrochen: ${this.pieceName(s)}.`);return this.tearDown(s,-1)}if(this.net?.host)this.net.all({k:'ph',i:s.id,h:Math.round(s.hp)});this.pieceHurt(s,1)},
   pieceHurt(s,fx){const k=1-(s.hp??LIFE[s.t])/LIFE[s.t];s.m.rotation.z=k*.075*(s.id%2?1:-1);if(fx){for(let i=0;i<2;i++)this.fx.chips(V(s.x,s.y+.8+i*.5,s.z),'wood');this.sndAt('chop',s,40);this.shake=Math.max(this.shake,.15*clamp(1-this.pos.distanceTo(s.m.position)/14))}},

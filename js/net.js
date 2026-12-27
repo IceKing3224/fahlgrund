@@ -12,7 +12,7 @@ import {PIECES,LIFE} from './build.js';
 import {ORIGINS} from './game.js';
 import {buildHumanoid,setGear,DEFAULT_LOOK,HAIRS,BEARDS,PAINTS,OUTFITS} from './humanoid.js';
 
-const VER=6,PRE='fahlgrund-koop-',ABC='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',MAX=4,HZ=15;
+const VER=7,PRE='fahlgrund-koop-',ABC='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',MAX=4,HZ=15;
 const ACTS=['swing','swing2','swing3','punch','chop','mine','gather','eat','build'],HOLD=['hammer',...Object.keys(ITEMS).filter(k=>ITEMS[k].hold)];
 const wx=x=>num(x,-640,4400);
 const cleanGear=q=>{const o={};if(q&&typeof q==='object')for(const k of SLOTS)if(Object.hasOwn(SETS,q[k]))o[k]=q[k];return o};
@@ -181,6 +181,7 @@ export class Net{
   h_fh(m,id){const s=this.field(m.i),a=this.av.get(id);if(s&&a&&Math.hypot(s.x-a.pos.x,s.z-a.pos.z)<6&&this.g.ripe(s)>=1){this.g.reap(s);this.to(id,{k:'fy',t:s.t})}}
   g_fy(m){this.g.cropGive(m.t)}
   // Überfälle und beschädigte Bauten
+  g_nt(){this.g.emit('msg','Etwas folgt dir durch die Dunkelheit.')}
   g_rd(m){if([1,2,3].includes(m.s))this.g.raidMsg(m.s,num(m.x),num(m.z))}
   g_ph(m){const s=this.g.build.list.find(s=>s.id===m.i);if(s&&LIFE[s.t]){s.hp=num(m.h,1,LIFE[s.t],LIFE[s.t]);this.g.pieceHurt(s,!m.m)}}
   h_fx(m,id){const s=this.g.build.list.find(s=>s.id===m.i),a=this.av.get(id);if(s&&a&&LIFE[s.t]&&Math.hypot(s.x-a.pos.x,s.z-a.pos.z)<6)this.g.mended(s)}
