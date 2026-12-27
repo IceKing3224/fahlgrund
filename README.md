@@ -4,6 +4,12 @@ Düsteres 3D-Fantasy-Survival-Spiel im Browser, allein oder zu viert im Online-K
 
 **Spielen:** https://iceking3224.github.io/fahlgrund/
 
+## Die Welt
+Vom Tal führen Wege ins Faulmoor, auf den Frostkamm und in die Glutöde. Jede Gegend hat eigene Tiere, Materialien und Gefahren.
+Fünf Höhlen und Dungeons mit Bossen: Wurzelhöhle, Gruft der Wächter, Versunkener Tempel, Eisschlund und Glutschmiede.
+Rüstungen gibt es in Stufen, leicht oder schwer. Drei Teile derselben Art geben einen Bonus.
+Im Kampf: linke Maustaste schlägt, rechte Maustaste blockt, im richtigen Moment geblockt ist es eine Parade.
+
 ## Gemeinsam spielen
 1. Der Gastgeber wählt im Titelbild „Gemeinsam spielen“ und dann „Meine Welt öffnen“.
 2. Er schickt den Einladungslink oder den fünfstelligen Code weiter.
