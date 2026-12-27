@@ -9,6 +9,10 @@ Vom Tal führen Wege ins Faulmoor, auf den Frostkamm und in die Glutöde. Jede G
 Fünf Höhlen und Dungeons mit Bossen: Wurzelhöhle, Gruft der Wächter, Versunkener Tempel, Eisschlund und Glutschmiede.
 
 Wer der Glut in der Kapelle die Trophäen der Bosse bringt, hält länger im Fahl durch. Nach der Toten Esche weicht der Fahl am Tag und steigt in der Nacht wieder. Nachts können Angreifer das eigene Haus überfallen und Wände einreißen; Dornenwälle halten sie auf, Holz bessert Schäden aus.
+
+Wer kämpft, sammelt und Orte entdeckt, steigt auf und verteilt Punkte auf Fertigkeiten in Kampf, Jagd und Überleben (Taste K). Vier Überlebende warten auf Rettung; mit einem eigenen Lager unter einem Dach ziehen sie ein und bringen neue Rezepte mit. Felder tragen Flachs und Beeren, Rucksäcke vergrößern den Beutel auf bis zu 48 Plätze.
+
+Zwischen eigenen Feuern kann man schnell reisen, nur nicht in den Fahl.
 Rüstungen gibt es in Stufen, leicht oder schwer. Drei Teile derselben Art geben einen Bonus.
 Im Kampf: linke Maustaste schlägt, rechte Maustaste blockt, im richtigen Moment geblockt ist es eine Parade.
 
@@ -26,5 +30,3 @@ Modelle, Texturen, Musik (`snd/*.mp3`) und Geräusche (`snd/fx.flac`) sind selbs
 Lizenzen der Bibliotheken und Schriften: `vendor/LIZENZEN.txt`.
 
 Lokal starten: `python3 -m http.server` in diesem Ordner, dann http://localhost:8000 öffnen.
-
-Wer kämpft, sammelt und Orte entdeckt, steigt auf und verteilt Punkte auf Fertigkeiten in Kampf, Jagd und Überleben (Taste K). Vier Überlebende warten auf Rettung; mit einem eigenen Lager unter einem Dach ziehen sie ein und bringen neue Rezepte mit. Felder tragen Flachs und Beeren, Rucksäcke vergrößern den Beutel auf bis zu 48 Plätze.

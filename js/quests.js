@@ -1,8 +1,10 @@
 // Aufgaben: Haupthandlung und Bitten, die man in alten Inschriften findet
 import {PLACES,LANDS} from './terrain.js';
+import {ITEMS} from './items.js';
+import {FOLK} from './leben.js';
 const P=k=>()=>PLACES[k],n=(g,k)=>g.got[k]||0,m=(g,...k)=>k.some(x=>g.made[x]||g.count(x))?1:0,s=(g,k)=>g.stat[k]||0,f=(g,k)=>g.flags[k]?1:0;
 /** Erst zum Pass, dann zum Ort dahinter. */
-const over=(l,k)=>g=>{const L=LANDS[l],Q=L.pass;if(g.flags['l_'+l]&&Math.hypot(g.pos.x-L.x,g.pos.z-L.z)<L.r+45)return k?PLACES[k]:L;const d=Q.map(q=>Math.hypot(q[0]-g.pos.x,q[1]-g.pos.z)),i=d[0]<18?1:d[1]<d[0]?2:0;return{x:Q[i][0],z:Q[i][1],name:'Pass'}};
+const over=(l,k)=>g=>{const L=LANDS[l],Q=L.pass;if(l==='glut'&&g.pos.x>300&&g.pos.x<370)return{x:g.pos.x<343||Math.abs(g.pos.z-18)>4?345:374,z:18,name:'Felsbrücke'};if(g.flags['l_'+l]&&Math.hypot(g.pos.x-L.x,g.pos.z-L.z)<L.r+45)return k?PLACES[k]:L;const d=Q.map(q=>Math.hypot(q[0]-g.pos.x,q[1]-g.pos.z)),i=d[0]<18?1:d[1]<d[0]?2:0;return{x:Q[i][0],z:Q[i][1],name:'Pass'}};
 /** need: Ziele [Text, Stand, Soll]; to: Ort für den Kompass */
 export const QUESTS=[
  {t:'Erwachen',d:'Sammle Äste, Steine und Flachs rund um die Kapelle.',need:g=>[['Holz',n(g,'wood'),5],['Stein',n(g,'stone'),4],['Flachsfaser',n(g,'fiber'),4]]},
@@ -32,7 +34,7 @@ export const QUESTS=[
  {t:'Herr der Randmark',d:'Vier Throne stehen leer, und der Fahl fürchtet deine Glut. Diese Lande gehören nun dir.',need:()=>[]}];
 /** Inschriften: take wird abgegeben, kill zählt ab der Annahme. */
 export const SIDE={
- folk:{t:'Verschollene der Randmark',auto:g=>g.quest>=4,need:g=>[['Überlebende gerettet',Object.keys(g.folk).length,4],['Bei dir eingezogen',Object.values(g.folk).filter(x=>x>0).length,4]],end:'Dein Haus ist wieder ein Dorf'},
+ folk:{t:'Verschollene der Randmark',auto:g=>g.quest>=4,need:g=>[...Object.keys(FOLK).filter(k=>!g.folk[k]).slice(0,1).map(k=>[`${FOLK[k].n} finden: ${FOLK[k].wo}`,0,1]),['Überlebende gerettet',Object.keys(g.folk).length,4],['Bei dir eingezogen',Object.values(g.folk).filter(x=>x>0).length,4]],end:'Dein Haus ist wieder ein Dorf'},
  glut:{t:'Nahrung für die Glut',auto:g=>g.flags.ash,need:g=>[['Trophäen in die Glut gelegt',g.flame,4]],end:'Die Glut brennt heller als je zuvor'},
  nacht:{t:'Wenn es dunkel wird',auto:g=>g.quest>=8&&g.built.bed,need:g=>[['Überfall auf dein Haus abgewehrt',s(g,'raids'),1]],give:{iron:6,resin:4},end:'Dein Haus hat die Nacht überstanden'},
  kreis:{at:'stones',t:'Stimmen im Kreis',d:'„Schweigt sie zum Schweigen.“ Erlöse Fahlgänger im Nebeltal oder in der Wurzelhöhle.',kill:['husk',6],nm:'Fahlgänger erlöst',give:{heal:2,iron:6}},
@@ -40,4 +42,4 @@ export const SIDE={
  morr:{at:'morrweiler',t:'Die Vermissten von Morrweiler',d:'„Sie kamen aus dem Wasser zurück, aber nicht als unsere.“ Erlöse Moorleichen.',kill:['moorleiche',6],nm:'Moorleichen erlöst',give:{r3l_legs:1,lotus:4}},
  firn:{at:'firnlager',t:'Ein Feuer im Schnee',d:'„Nur ein wenig Wärme.“ Bringe Eisblumen und Harz an den Stein im Erfrorenen Lager.',take:{frostfl:5,resin:4},give:{warm:3,pelt:6}},
  asche:{at:'aschendorf',t:'Die Meute',d:'„Sie waren einmal unsere Hunde.“ Beende das Heulen am Verbrannten Dorf.',kill:['aschenhund',6],nm:'Aschenhunde erlegt',give:{obsidian:8,feast:1}}};
-export const sideNeed=(g,k)=>{const S=SIDE[k],b=g.side[k];return S.need?S.need(g):S.kill?[[S.nm,s(g,S.kill[0])-b,S.kill[1]]]:Object.entries(S.take).map(([i,c])=>[i,g.count(i),c])};
+export const sideNeed=(g,k)=>{const S=SIDE[k],b=g.side[k];return S.need?S.need(g):S.kill?[[S.nm,s(g,S.kill[0])-b,S.kill[1]]]:Object.entries(S.take).map(([i,c])=>[ITEMS[i].n,g.count(i),c])};

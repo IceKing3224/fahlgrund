@@ -15,10 +15,10 @@ const need=l=>60+20*l;
 export const level=xp=>{let l=0;while(xp>=need(l)){xp-=need(l);l++}return{l,xp,n:need(l)}};
 // ---- Überlebende
 export const FOLK={
- ilse:{n:'Ilse',r:'Kräuterfrau',z:['wurzel',1,-83],look:{form:'f',origin:'kraeuter',hair:'braid',hairColor:'#8a8278',skin:'#d3a686',build:.35,statur:.4,c1:'#3a4632',c2:'#5a5344'},give:{bandage:1},hi:['Der Wald hat mehr Heilkraut, als du denkst.','Schlaf ruhig. Verbände liegen bereit.']},
- enna:{n:'Enna',r:'Weberin',p:['morrweiler',.6,1.4],look:{form:'f',hair:'back',hairColor:'#3a2a20',skin:'#b98d72',build:.45,statur:.5,c1:'#4c2f2a',c2:'#33292a'},give:{},hi:['Aus Schilf lässt sich fast alles flechten.','Deine Felder brauchen nur etwas Pflege. Ich kümmere mich.']},
- jorun:{n:'Jorun',r:'Jägerin',p:['firnlager',2.6,1.6],look:{form:'f',hair:'tail',hairColor:'#c9b68e',skin:'#e3bfa4',build:.5,statur:.6,c1:'#5e4a34',c2:'#46342a',paint:'band'},give:{cooked:2},hi:['Leg den Pfeil erst auf, wenn du den Atem ruhig hast.','Heute früh war etwas in der Falle.']},
- bero:{n:'Bero',r:'Schmied',p:['aschendorf',.4,1],look:{form:'m',hair:'none',beard:'full',hairColor:'#2a2220',skin:'#9a6e54',build:.9,statur:.9,c1:'#33292a',c2:'#1f1e20'},give:{},hi:['Kaputte Wände richte ich, sobald es hell wird.','Guter Stahl singt, wenn man ihn schlägt.']}};
+ ilse:{wo:'am Ende der Wurzelhöhle',n:'Ilse',r:'Kräuterfrau',z:['wurzel',1,-83],look:{form:'f',origin:'kraeuter',hair:'braid',hairColor:'#8a8278',skin:'#d3a686',build:.35,statur:.4,c1:'#3a4632',c2:'#5a5344'},give:{bandage:1},hi:['Der Wald hat mehr Heilkraut, als du denkst.','Schlaf ruhig. Verbände liegen bereit.']},
+ enna:{wo:'in Morrweiler im Faulmoor',n:'Enna',r:'Weberin',p:['morrweiler',.6,1.4],look:{form:'f',hair:'back',hairColor:'#3a2a20',skin:'#b98d72',build:.45,statur:.5,c1:'#4c2f2a',c2:'#33292a'},give:{},hi:['Aus Schilf lässt sich fast alles flechten.','Deine Felder brauchen nur etwas Pflege. Ich kümmere mich.']},
+ jorun:{wo:'im Erfrorenen Lager im Frostkamm',n:'Jorun',r:'Jägerin',p:['firnlager',2.6,1.6],look:{form:'f',hair:'tail',hairColor:'#c9b68e',skin:'#e3bfa4',build:.5,statur:.6,c1:'#5e4a34',c2:'#46342a',paint:'band'},give:{cooked:2},hi:['Leg den Pfeil erst auf, wenn du den Atem ruhig hast.','Heute früh war etwas in der Falle.']},
+ bero:{wo:'im Verbrannten Dorf in der Glutöde',n:'Bero',r:'Schmied',p:['aschendorf',.4,1],look:{form:'m',hair:'none',beard:'full',hairColor:'#2a2220',skin:'#9a6e54',build:.9,statur:.9,c1:'#33292a',c2:'#1f1e20'},give:{},hi:['Kaputte Wände richte ich, sobald es hell wird.','Guter Stahl singt, wenn man ihn schlägt.']}};
 const CROP={flaxbed:{n:'Flachs',give:{fiber:8}},berrybed:{n:'Beeren',give:{berry:8}}};
 export const Leben={
   // ---- Fertigkeiten
