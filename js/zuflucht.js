@@ -40,7 +40,7 @@ export const Zuflucht={
   /** Abstand eines Punktes zur Grundlinie eines Bauteils. */
   gap(s,p){const c=Math.cos(s.ry),n=Math.sin(s.ry),x=p.x-s.x,z=p.z-s.z;return Math.hypot(Math.max(0,Math.abs(x*c-z*n)-1.2),x*n+z*c,Math.max(0,Math.abs(s.y-p.y)-1.6)*2)},
   /** Fern vom eigenen Lager bleibt niemand nachts lange allein. */
-  prowl(dt){const n=this.atmo.nightF||0;if(n<.3){for(const b of this.beasts)if(b.night&&!b.dead&&this.nearest(b.p).pos.distanceTo(b.p)>45){b.loot=false;b.dead=60;b.lt=0}return}if(n<.6||this.raid||this.quest<4)return;this.nightT=(this.nightT??50)-dt;if(this.nightT>0)return;this.nightT=70+Math.random()*60;if(this.beasts.filter(b=>b.night&&!b.dead).length>3)return;
+  prowl(dt){const n=this.atmo.nightF||0;if(n<.3){for(const b of this.beasts)if(b.night&&!b.dead&&this.nearest(b.p).pos.distanceTo(b.p)>45){b.loot=false;b.dead=60;b.lt=0}return}if(n<.6||this.raid||this.quest<4)return;this.nightT=(this.nightT??50)-dt;if(this.nightT>0)return;this.nightT=70+Math.random()*60;let near=0;for(const b of this.beasts)if(b.night&&!b.dead){if(this.nearest(b.p).pos.distanceTo(b.p)<60)near++;else{b.loot=false;b.dead=60;b.lt=0}}if(near>3)return;
     for(const p of this.players()){const P=p.pos;if(p.dead||P.x>700||this.build.list.some(s=>s.t==='bed'&&Math.hypot(s.x-P.x,s.z-P.z)<32))continue;const kind={moor:'moorleiche',frost:'eiswolf',glut:'aschenhund'}[this.ter.bio(P.x,P.z)]||(Math.random()<.5?'wolf':'husk'),a=Math.random()*6.283;let c=0;for(let i=0;i<60&&c<2;i++){const q=a+(Math.random()-.5)*(.5+i*.1),d=34+Math.random()*10,x=P.x+Math.cos(q)*d,z=P.z+Math.sin(q)*d;if(!this.raidSpot(x,z)||Math.abs(this.ter.h(x,z)-P.y)>14)continue;const b=this.spawnBeast(kind,x,z);b.add=b.night=1;b.st='hunt';b.t=30;c++}if(c){if(p===this)this.emit('msg','Etwas folgt dir durch die Dunkelheit.');else this.net?.to(p.id,{k:'nt'})}}},
   // ---- Reisen zwischen Feuern
   /** Alle eigenen Feuer; dicht beieinander stehende zählen als eines. */
@@ -53,6 +53,8 @@ export const Zuflucht={
   pieceHurt(s,fx){const k=1-(s.hp??LIFE[s.t])/LIFE[s.t];s.m.rotation.z=k*.075*(s.id%2?1:-1);if(fx){for(let i=0;i<2;i++)this.fx.chips(V(s.x,s.y+.8+i*.5,s.z),'wood');this.sndAt('chop',s,40);this.shake=Math.max(this.shake,.15*clamp(1-this.pos.distanceTo(s.m.position)/14))}},
   /** Beschädigtes Teil in Griffweite. */
   broken(fr,ahead){const f=this.cy+Math.PI;let b=null,m=ahead?2.6:1.9;for(const s of this.build.list)if(s.hp<LIFE[s.t]){const e=this.gap(s,this.pos);if(e<m&&(ahead?[.6,1.2,1.8,2.4].some(d=>this.gap(s,{x:this.pos.x+Math.sin(f)*d,y:this.pos.y,z:this.pos.z+Math.cos(f)*d})<.35):e<.6||fr(s.x,s.z)<1.2)){m=e;b=s}}return b},
+  /** Alles Beschädigte rund um ein Teil, das nächste zuerst. */
+  damaged(s){const e=q=>Math.hypot(q.x-s.x,q.z-s.z);return this.build.list.filter(q=>q.hp<LIFE[q.t]&&e(q)<12).sort((a,b)=>e(a)-e(b))},
   mend(s){if(this.away){if(this.have('wood')){this.spend('wood',1);this.away.to(0,{k:'fx',i:s.id})}return}if(this.have('wood')){this.spend('wood',1);this.mended(s)}},
   mended(s){s.hp=LIFE[s.t];this.pieceHurt(s);this.sndAt('build',s,40);if(this.net?.host)this.net.all({k:'ph',i:s.id,h:s.hp,m:1})},
   /** Dornenwälle verletzen, was sich hineindrängt, und nutzen sich dabei ab. */

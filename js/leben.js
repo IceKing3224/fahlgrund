@@ -1,5 +1,5 @@
 // Fertigkeiten, gerettete Überlebende und Felder
-import {V,clamp,angDiff} from './core.js';
+import {V,clamp,damp,angDiff} from './core.js';
 import {buildHumanoid,DEFAULT_LOOK} from './humanoid.js';
 import {ITEMS} from './items.js';
 import {PIECES} from './build.js';
@@ -39,10 +39,25 @@ export const Leben={
   folkPos(k){const F=FOLK[k],h=this.folk[k],b=h>0&&this.build.list.find(s=>s.id===h);if(b)return this.beside([b.x,b.y,b.z]);if(h){const c=PLACES.chapel,i=Object.keys(FOLK).indexOf(k),x=c.x-1.6+i*1.1,z=c.z+3.4;return V(x,this.sol.ground(x,z,99),z)}
     if(F.z){const Z=this.zones.list.find(Z=>Z.id===F.z[0]),x=Z.X+F.z[1],z=F.z[2];return V(x,this.ter.h(x,z),z)}const p=PLACES[F.p[0]],x=p.x+F.p[1],z=p.z+F.p[2];return V(x,this.sol.ground(x,z,this.ter.h(x,z)+.5),z)},
   folkReset(){for(const n of this.npcs||[])if(n.ch)this.scene.remove(n.ch);this.npcs=Object.keys(FOLK).map(k=>({k,F:FOLK[k],p:null,home:0,yaw:0,ch:null,s:Math.random()*9}))},
-  folkTick(dt){const P=this.pos;this.folkT=(this.folkT||0)-dt;if(this.folkT<0){this.folkT=1.5;if(!this.net?.guest)this.folkHomes();for(const n of this.npcs){const h=this.folk[n.k]||0;if(!n.p||n.home!==h||h>0){const q=this.folkPos(n.k);if(!n.p||n.p.distanceTo(q)>.05){n.p=q;n.yaw=Math.atan2(P.x-q.x,P.z-q.z)}n.home=h}}}
-    for(const n of this.npcs){if(!n.p)continue;const d=Math.hypot(n.p.x-P.x,n.p.z-P.z),on=d<60&&(n.p.x>700)===(P.x>700);if(!on){if(n.ch)n.ch.visible=false;continue}if(!n.ch){n.ch=buildHumanoid({...DEFAULT_LOOK,...n.F.look,name:n.F.n},{detail:.6});n.rig=n.ch.userData.rig;this.scene.add(n.ch)}
-      n.ch.visible=true;const to=Math.atan2(P.x-n.p.x,P.z-n.p.z),dy=angDiff(n.yaw,d<7?to:n.yaw);n.yaw+=dy*(1-Math.exp(-3*dt));n.ch.position.copy(n.p);n.ch.rotation.y=n.yaw;n.rig.update(dt,{speed:0,vel:{x:0,z:0},grounded:true,vy:0,crouch:n.home?0:.85,tuck:0,block:0,guard:0,bow:0,draw:0,pitch:0,turn:dy,hold:null,gh:null,look:d<7?clamp(angDiff(n.yaw,to),-1,1)*.7:0});
+  folkTick(dt){const P=this.pos;this.ajar();this.folkT=(this.folkT||0)-dt;if(this.folkT<0){this.folkT=1.5;if(!this.net?.guest)this.folkHomes();for(const n of this.npcs){const h=this.folk[n.k]||0;if(!n.p||n.home!==h||h>0){const q=this.folkPos(n.k);if(!n.p||!n.b||n.b.distanceTo(q)>.05){n.b=q;n.p=q.clone();n.way=null;n.slot=null;n.yaw=Math.atan2(P.x-q.x,P.z-q.z)}n.home=h}}}
+    for(const n of this.npcs){if(!n.p)continue;const d=Math.hypot(n.p.x-P.x,n.p.z-P.z),on=d<60&&(n.p.x>700)===(P.x>700);if(!on){if(n.ch)n.ch.visible=false;if(n.way){n.way=null;n.p.copy(n.b)}n.slot=null;continue}if(!n.ch){n.ch=buildHumanoid({...DEFAULT_LOOK,...n.F.look,name:n.F.n},{detail:.6});n.rig=n.ch.userData.rig;this.scene.add(n.ch)}
+      n.ch.visible=true;const sp=n.home>0?this.stroll(n,dt,d):0,to=Math.atan2(P.x-n.p.x,P.z-n.p.z),dy=angDiff(n.yaw,sp?n.dir:d<7&&!n.low?to:n.face??n.yaw);n.yaw+=dy*(1-Math.exp(-(sp?7:3)*dt));n.ch.position.copy(n.p);n.ch.rotation.y=n.yaw;n.rig.update(dt,{speed:sp,vel:{x:0,z:sp},grounded:true,vy:0,crouch:n.home&&!(n.low&&!sp)?0:.85,tuck:0,block:0,guard:0,bow:0,draw:0,pitch:0,turn:dy,hold:null,gh:null,look:d<7?clamp(angDiff(n.yaw,to),-1,1)*.7:0});
       if(!n.home&&d<26&&!n.told){n.told=1;this.emit('msg','Jemand ruft leise um Hilfe.')}}},
+  // Tagesablauf: tagsüber umhergehen, abends am Feuer, nachts und beim Überfall am eigenen Lager
+  stroll(n,dt,d){const h=this.atmo.hour,c=this.raidAt||this.raid,hide=!!c&&Math.hypot(c.x-n.b.x,c.z-n.b.z)<60,mode=hide?'haus':h>=22||h<5.5?'nacht':h>=17.5?'feuer':'tag',slot=mode==='tag'||mode==='feuer'?mode+Math.floor(this.clock*(mode==='tag'?3:.5)):mode;
+    if(n.slot!==slot){n.slot=slot;n.low=mode==='haus';n.face=undefined;const i=this.npcs.indexOf(n),R=k=>{const s=Math.sin((Math.floor(this.clock*3)+k*7.13+i*31.7)*12.9898)*43758.5453;return s-Math.floor(s)},T=[];
+      if(mode==='feuer'){const f=this.build.list.filter(s=>s.t==='fire'&&Math.hypot(s.x-n.b.x,s.z-n.b.z)<18).sort((a,b)=>Math.hypot(a.x-n.b.x,a.z-n.b.z)-Math.hypot(b.x-n.b.x,b.z-n.b.z))[0];if(f)for(let k=0;k<8;k++){const a=(i+k*4)/4*1.571+Math.floor(k/4)*.7;T.push([f.x+Math.cos(a)*1.45,f.z+Math.sin(a)*1.45,f])}}
+      else if(mode==='tag')for(let k=0;k<7;k++){const a=R(k)*6.283,r=(1.5+R(k+20)*6)*(1-k*.09);T.push([n.b.x+Math.cos(a)*r,n.b.z+Math.sin(a)*r])}
+      T.push([n.b.x,n.b.z]);n.way=null;for(const[x,z,f]of T){const w=this.route(n.p,x,z,n.b);if(!w)continue;n.way=w;if(f){n.low=true;n.face=Math.atan2(f.x-x,f.z-z)}break}if(!n.way&&(hide||n.p.distanceTo(n.b)>9))n.p.copy(n.b)}
+    if(!n.way?.length||d<2.3&&!hide)return 0;const q=n.way[0],ex=q.x-n.p.x,ez=q.z-n.p.z,e=Math.hypot(ex,ez),v=hide?3:1.15;if(e<.12){n.way.shift();return n.way.length?v:0}n.dir=Math.atan2(ex,ez);const s=Math.min(e,v*dt);n.p.x+=ex/e*s;n.p.z+=ez/e*s;n.p.y=damp(n.p.y,this.sol.ground(n.p.x,n.p.z,n.p.y+.4),12,dt);
+    return v},
+  /** Freie gerade Strecke für jemanden zu Fuß; liefert die Bodenhöhe am Ende oder null. */
+  stretch(a,x,z){const l=Math.hypot(x-a.x,z-a.z),n=Math.max(1,Math.ceil(l/.3)),dx=(x-a.x)/n,dz=(z-a.z)/n,G=(i,y)=>this.sol.ground(a.x+dx*i,a.z+dz*i,y+.38);let y=a.y;for(let i=1;i<=n;i++){const w=V(a.x+dx*i,0,a.z+dz*i),g=G(i,y);if(Math.abs(g-y)>1||this.ter.inLake(w.x,w.z)||this.sol.push(w,.24,Math.max(g,y,i<n?G(i+1,g):g)+.02))return null;y=g}return y},
+  /** Weg von a nach (x,z), wenn nötig durch Türen. */
+  route(a,x,z,b){const D=this.build.list.filter(s=>s.t==='door'&&Math.hypot(s.x-b.x,s.z-b.z)<14).slice(0,6);for(const s of D)s.aj=1;const N=[];for(const s of D)for(const k of[-.8,.8])N.push([s.x+Math.sin(s.ry)*k,s.z+Math.cos(s.ry)*k]);for(let k=0;k<8;k++)N.push([b.x+Math.cos(k*.785)*6.5,b.z+Math.sin(k*.785)*6.5]);N.push([x,z]);
+    const seen=new Set(),q=[{p:V(a.x,this.sol.ground(a.x,a.z,a.y+.1),a.z),w:[]}];let out=null;while(q.length&&!out){const c=q.shift();for(let i=N.length-1;i>=0;i--){if(seen.has(i))continue;const y=this.stretch(c.p,N[i][0],N[i][1]);if(y===null)continue;seen.add(i);const p=V(N[i][0],y,N[i][1]),w=[...c.w,p];if(i===N.length-1){out=w;break}q.push({p,w})}}for(const s of D)s.aj=0;return out},
+  /** Türen stehen offen, solange jemand hindurchgeht. */
+  ajar(){for(const s of this.build.list)if(s.t==='door'){const o=this.npcs.some(n=>n.home>0&&n.way?.length&&n.ch?.visible&&Math.hypot(n.p.x-s.x,n.p.z-s.z)<1.3)?1:0;if(o!==s.aj){s.aj=o;if(!s.open)this.sndAt('tuer',s,16)}}},
   /** Jeder Gerettete sucht sich ein freies Lager unter einem Dach. */
   folkHomes(){const B=this.build.list,free=b=>this.covered([b.x,b.y,b.z])&&!(this.bedPos&&Math.hypot(this.bedPos[0]-b.x,this.bedPos[2]-b.z)<.3);let ch=false;for(const k in this.folk){const h=this.folk[k],own=h>0&&B.find(b=>b.id===h&&b.t==='bed');if(own&&free(own))continue;const u=Object.values(this.folk),b=B.find(b=>b.t==='bed'&&!u.includes(b.id)&&free(b)),n=b?b.id:-1;if(n===h)continue;this.folk[k]=n;ch=true;if(b)this.emit('msg',`${FOLK[k].n} ist bei dir eingezogen.`)}if(ch)this.folkNew()},
   folkNew(){if(this.net?.host)this.net.all({k:'fk',f:this.folk});this.emit('inv');this.emit('quest')},
