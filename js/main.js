@@ -88,6 +88,7 @@ async function boot(){
     else if(g.state==='editor'){atmo.hour=damp(atmo.hour,18.4,3,dt);if(eb){const full=eb===2;api.et=(api.et||0)-dt;if(api.et<=0||!full){const f=!full;if(f)buildHumanoid(look,{onlyHead:g.ch,detail:api.live?.6:1});else{const l=g.ch;g.setLook(look);l.traverse(o=>{if(o.isSkinnedMesh)o.geometry.dispose()})}eb=0;api.et=full?.25:0;if(api.live&&f){api.live=false}}}
       g.ch.position.copy(stage);g.ch.rotation.set(0,eyaw,0);g.rig.update(dt,{speed:0,grounded:true,look:clamp(-eyaw,-.8,.8)*.5});const e=edit;api.ed=damp(api.ed||e.d,e.d,5,dt);api.ey=damp(api.ey||e.y,e.y,5,dt);api.ex=damp(api.ex??e.x,e.x,5,dt);const por=cam.aspect<.9,D=api.ed*ez*(por?1.45:1);cam.fov=34;cam.rotation.order='YXZ';cam.rotation.set(-.03,0,0);cam.position.set(stage.x-(por?0:api.ex*ez),stage.y+api.ey*look.height+.03*D-(por?.30*D*.55:0),stage.z+D)}
     cam.updateProjectionMatrix();cam.updateMatrixWorld()}
+  const fz={n:0,t:0};cv.addEventListener('webglcontextlost',()=>{save();ui.say('Die Grafik wurde unterbrochen','Lade die Seite neu, falls das Bild stehen bleibt.')});
   let last=performance.now(),tt=0;
   function frame(now,fixed){const raw=(now-last)/1000;last=now;const dt=fixed||Math.min(.1,Math.max(.001,raw));tt+=dt;const co=net.active&&g.state==='pause',sim=g.state==='play'||g.state==='ui'||co;
     if(g.state!=='pause'||co){g.update(dt);if(sim||g.dead){fill.on=rim.on=false;places.ember.m.visible=true;for(const s of fx.src)if(s.owner==='ember')s.on=true;g.camera(dt,cam)}else scenes(dt,tt)}
@@ -97,6 +98,7 @@ async function boot(){
     places.ember.m.rotation.y=tt*.5;places.ember.m.position.y=places.ember.y+Math.sin(tt*1.3)*.06;flora.update(sim?g.pos:cam.position);grass.u.pl.value.copy(sim||g.state==='editor'?g.ch.position:cam.position);
     let fire=0;for(const s of fx.src)if(s.f&&s.on&&s.dd<12)fire=Math.max(fire,1-s.dd/12);const lk=ter.lakeDist?.(cam.position.x,cam.position.z)??99;snd.tick(dt,{wind:A[20],high:clamp((cam.position.y-30)/30),rain:atmo.rain,fire,water:clamp(1-lk/26),danger:g.combat>0&&sim&&!g.dead,fahl:atmo.inFahl>.5,night:atmo.nightF>.7,menu:!sim&&g.state!=='pause',bio:g.bio||'wald',cave:!!g.zone,boss:!!g.bossOn,lava:g.lavaNear||0,cam:{x:cam.position.x,z:cam.position.z,yaw:cam.rotation.y}});
     r.info.reset();post.render(scene,cam,atmo,dt,sim||g.state==='editor'?g.ch.position:null);if(sim)ui.tick();
+    if(settings.fps&&raw<.5){fz.n++;fz.t+=raw;if(fz.t>.5){$('#fps').textContent=`${Math.round(fz.n/fz.t)} Bilder/s, Auflösung ${Math.round(post.q.scale*r.getPixelRatio()/(devicePixelRatio||1)*100)} %`;fz.n=fz.t=0}}
     if(!fixed&&settings.auto&&sim&&raw<.5)adapt(raw)}
   addEventListener('pointerdown',()=>snd.start(),{once:true});addEventListener('keydown',()=>snd.start(),{once:true});
   api.title();const loop=t=>{if(!window.__stop)frame(t);requestAnimationFrame(loop)};window.__t={net,g,api,ui,frame,atmo,cam,r,post,settings,ter,fx,build,flora,places};

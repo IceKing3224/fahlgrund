@@ -12,7 +12,7 @@ export class Post{
     this.tri=new THREE.Mesh(g);this.tri.frustumCulled=false;this.sc=new THREE.Scene();this.sc.add(this.tri);
     const M=(u,f)=>{const o={};for(const k in u)o[k]={value:u[k]};return new THREE.ShaderMaterial({uniforms:o,vertexShader:VS,fragmentShader:'varying vec2 v;'+NOISE+f,depthTest:false,depthWrite:false,toneMapped:false})};
     this.mAO=M({tD:null,px:V2(),nf:V2(),pr:V2(),fr:0},`uniform sampler2D tD;uniform vec2 px,nf,pr;uniform float fr;
-      float Z(vec2 u){float d=texture2D(tD,u).x;return nf.x*nf.y/(nf.y-d*(nf.y-nf.x));}
+      float Z(vec2 u){float d=textureLod(tD,u,0.).x;return nf.x*nf.y/(nf.y-d*(nf.y-nf.x));}
       vec3 P(vec2 u){float z=Z(u);return vec3((u*2.-1.)*pr*z,z);}
       void main(){vec3 p=P(v);if(p.z>120.){gl_FragColor=vec4(1.,p.z,0.,1.);return;}
         vec3 a=P(v+vec2(px.x,0.))-p,a2=p-P(v-vec2(px.x,0.)),b=P(v+vec2(0.,px.y))-p,b2=p-P(v-vec2(0.,px.y));
@@ -26,7 +26,7 @@ export class Post{
       void main(){float d=texture2D(tD,v).x,z=nf.x*nf.y/(nf.y-d*(nf.y-nf.x));vec3 r=cR*vec3((v*2.-1.)*pr,-1.);float k=length(r);r/=k;float L=min(z*k,far),n=ign(gl_FragCoord.xy+fr*5.588),s=0.,pt=0.;
         float c=dot(r,sun),ph=.026/pow(max(1.5-1.2*c,.05),1.5)+.012;
         for(int i=0;i<STEPS;i++){float f=(float(i)+n)/float(STEPS),t=L*f*f;vec3 p=cam+r*t;vec3 q=(s0*vec4(p,1.)).xyz;float l=1.;
-          if(all(lessThan(abs(q-.5),vec3(.49))))l=texture(m0,q);else{q=(s1*vec4(p,1.)).xyz;if(all(lessThan(abs(q-.5),vec3(.495))))l=texture(m1,vec3(q.xy,q.z-.0012));}
+          if(all(lessThan(abs(q-.5),vec3(.49))))l=textureLod(m0,q,0.);else{q=(s1*vec4(p,1.)).xyz;if(all(lessThan(abs(q-.5),vec3(.495))))l=textureLod(m1,vec3(q.xy,q.z-.0012),0.);}
           s+=l*exp(-max(p.y-18.,-14.)*.028)*L*2.*max(f,.02)/float(STEPS);}
         gl_FragColor=vec4(s*den*ph,z,0.,1.);}`);this.mVol.defines={STEPS:14};
     // Zeitliche Glättung: verrechnet leicht versetzte Bilder zu voller Bildschirmauflösung

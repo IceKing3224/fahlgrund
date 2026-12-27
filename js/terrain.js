@@ -93,7 +93,7 @@ varying vec4 vM;varying vec3 vWP,vWN;uniform sampler2D t_grass,n_grass,t_forest,
         float fr=.03+.97*pow(1.-max(dot(n,-rd),0.),5.);vec3 r=reflect(rd,n);r.y=abs(r.y);
         vec3 refl=mix(sky,zen,pow(r.y,.5));float s=max(dot(r,uAtmo[0].xyz),0.);refl+=uAtmo[2].rgb*pow(s,8.)*.4;refl+=sun*(pow(s,420.)*5.+pow(s,60.)*.25);
         float tree=smoothstep(.16,.03,r.y+aN(r.xz*22.)*.09);refl*=1.-.62*tree;
-        if(ssr>.5&&fr>.04){vec3 P=w;float st=.35+dist*.012,hit=0.;vec2 hu=vec2(0.);for(int i=0;i<22;i++){P+=r*st;vec4 q=wM*vec4(P-wC,1.);if(q.w<.1)break;vec2 u=q.xy/q.w*.5+.5;if(any(greaterThan(abs(u-.5),vec2(.5))))break;float z=texture2D(tZ,u).y,o=q.w-z;if(o>0.&&o<st*2.2+.4){P-=r*st*.5;q=wM*vec4(P-wC,1.);hu=mix(u,q.xy/q.w*.5+.5,.5);hit=1.;break;}st*=1.24;}
+        if(ssr>.5&&fr>.04){vec3 P=w;float st=.35+dist*.012,hit=0.;vec2 hu=vec2(0.);for(int i=0;i<22;i++){P+=r*st;vec4 q=wM*vec4(P-wC,1.);if(q.w<.1)break;vec2 u=q.xy/q.w*.5+.5;if(any(greaterThan(abs(u-.5),vec2(.5))))break;float z=textureLod(tZ,u,0.).y,o=q.w-z;if(o>0.&&o<st*2.2+.4){P-=r*st*.5;q=wM*vec4(P-wC,1.);hu=mix(u,q.xy/q.w*.5+.5,.5);hit=1.;break;}st*=1.24;}
           if(hit>.5){vec2 g=smoothstep(.5,.40,abs(hu-.5));refl=mix(refl,min(texture2D(tH,hu).rgb,vec3(6.)),g.x*g.y*.92);}}
         vec3 deep=(vec3(.012,.032,.034)*(sky+zen+.15));vec3 shal=vec3(.10,.095,.06)*(sky+.1);vec3 c=mix(shal,deep,1.-exp(-dep*.9));
         c=mix(c,refl,fr);
